@@ -19,6 +19,13 @@ type BotLookup = (id: string) => BotRuntime | undefined;
 let pending: Promise<SuperAgent> | undefined;
 let lookup: BotLookup = () => undefined;
 
+// Source runs use the locked development dependency. Releases carry its
+// runtime files under dist/vendor, with dependencies installed by the host.
+function loadSuperAgent(): typeof import("claude-super-agent") {
+  const bundled = path.join(__dirname, "../vendor/claude-super-agent");
+  return require(fs.existsSync(bundled) ? bundled : "claude-super-agent");
+}
+
 function workspaces(): Workspace[] {
   const bridge = readConfig().remoteBridge;
   if (!bridge?.enabled || !bridge.feishu?.enabled) return [];
@@ -71,7 +78,7 @@ async function deliver(envelope: Delivery) {
   ) {
     throw Error("原机器人的 SuperAgent 授权已变更");
   }
-  const { sendFeishu } = await import("claude-super-agent");
+  const { sendFeishu } = loadSuperAgent();
   // The adapter uses only public IM methods, shared across compatible Feishu SDK versions.
   return sendFeishu(runtime.client, envelope);
 }
@@ -79,13 +86,14 @@ async function deliver(envelope: Delivery) {
 export function getSuperAgent() {
   if (!pending) {
     pending = (async () => {
-      const { createSuperAgent } = await import("claude-super-agent");
+      const { createSuperAgent } = loadSuperAgent();
       const agent = createSuperAgent({
         dataDir:
           process.env.CLAUDE_PROXY_SUPERAGENT_DIR ||
           path.join(os.homedir(), ".claude-proxy", "superagent"),
         resolveWorkspace: (id) =>
           workspaces().find((workspace) => workspace.id === id),
+        codexCommand: process.env.CLAUDE_PROXY_SUPERAGENT_CODEX_COMMAND,
         claudeCommand: readConfig().remoteBridge?.claudeCommand || "claude",
         deliver,
       });
@@ -121,7 +129,7 @@ export async function acceptSuperAgentMessage(
   client: Client,
   event: unknown,
 ) {
-  const { acceptFeishu } = await import("claude-super-agent");
+  const { acceptFeishu } = loadSuperAgent();
   if (!bot.defaultCwd) return;
   const config: Bot = {
     id: bot.id,
@@ -168,7 +176,7 @@ export function mountSuperAgent(app: Express, authorize: RequestHandler) {
     try {
       const agent = await getSuperAgent();
       if (!consoleRouter) {
-        const { createConsoleRouter } = await import("claude-super-agent");
+        const { createConsoleRouter } = loadSuperAgent();
         consoleRouter = createConsoleRouter({
           agent: () => agent,
           workspaces: () => workspaces().map((workspace) => workspace.id),
@@ -185,7 +193,7 @@ export function mountSuperAgent(app: Express, authorize: RequestHandler) {
             );
             if (!authorized || !current)
               throw Error("测试接收人未获此机器人的授权");
-            const { sendFeishuTest } = await import("claude-super-agent");
+            const { sendFeishuTest } = loadSuperAgent();
             await sendFeishuTest(current.client, openId);
           },
         });

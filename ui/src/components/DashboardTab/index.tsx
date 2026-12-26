@@ -12,6 +12,7 @@ import {
 import { LogDetailPanel } from '../LogDetailPanel';
 import { HookDetailPanel } from '../HookDetailPanel';
 import SessionAnalyticsPanel from '../SessionAnalyticsPanel';
+import SessionFinder from '../SessionFinder';
 import type { SessionGroup } from './types';
 import { cwdFromEntry, UNKNOWN_GROUP_KEY } from './utils';
 import { useDashboardData } from './useDashboardData';
@@ -34,8 +35,21 @@ interface Props {
 
 const DashboardTab = ({ config, onRefresh }: Props) => {
   const data = useDashboardData();
-  const [remotePrompt, setRemotePrompt] = useState('');
-  const [remoteSending, setRemoteSending] = useState(false);
+  const activeRow = useRef<HTMLButtonElement>(null);
+  const selectSession = (id: string | null, fromFinder = false) => {
+    data.selectSession(id, fromFinder);
+    if (id) requestAnimationFrame(() => activeRow.current?.scrollIntoView({ block: 'nearest' }));
+  };
+  const [remoteDrafts, setRemoteDrafts] = useState(new Map<string, { text: string; sending: boolean }>());
+  const draft = data.selectedSession ? remoteDrafts.get(data.selectedSession) : undefined;
+  const updateDraft = (id: string, text: string, sending = false) => {
+    setRemoteDrafts((current) => {
+      const next = new Map(current);
+      if (text) next.set(id, { text, sending });
+      else next.delete(id);
+      return next;
+    });
+  };
   const [remoteConfigOpen, setRemoteConfigOpen] = useState(false);
   const [remoteSaving, setRemoteSaving] = useState(false);
   const [remoteTesting, setRemoteTesting] = useState(false);
@@ -100,7 +114,7 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
         lastEventAt: group.lastEventAt,
         sessions: group.sessions.length,
         events: events.length,
-        open: () => data.setSelectedSession(latest.sessionId),
+        open: () => selectSession(latest.sessionId),
         startRemote:
           config.remoteBridge?.enabled &&
           config.remoteBridge.web?.enabled &&
@@ -219,24 +233,24 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
   };
 
   const handleContinueRemote = async () => {
-    const text = remotePrompt.trim();
-    if (!text || !selectedSessionSummary) return;
-    setRemoteSending(true);
+    if (!draft?.text.trim() || draft.sending || !selectedSessionSummary) return;
+    const { sessionId, cwd } = selectedSessionSummary;
+    updateDraft(sessionId, draft.text, true);
     try {
       await sendRemoteMessageApi({
         mode: selectedRemoteThread ? 'continue' : 'new',
         threadId: selectedRemoteThread?.id,
-        cwd: selectedSessionSummary.cwd,
-        claudeSessionId: selectedSessionSummary.sessionId,
-        text,
+        cwd,
+        claudeSessionId: sessionId,
+        text: draft.text.trim(),
       });
-      setRemotePrompt('');
-      await data.refreshRemote();
     } catch (e) {
+      updateDraft(sessionId, draft.text);
       alert(e instanceof Error ? e.message : String(e));
-    } finally {
-      setRemoteSending(false);
+      return;
     }
+    await data.refreshRemote();
+    updateDraft(sessionId, '');
   };
 
   return (
@@ -320,6 +334,12 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
           </button>
         </div>
 
+        <SessionFinder
+          runtime="claude"
+          sessions={data.sessions}
+          onSelect={(id) => selectSession(id, true)}
+          disabled={!!data.selectedDetail}
+        />
         {data.selectedSession && (
           <>
             {!data.analyticsSessionId && (
@@ -334,10 +354,7 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
             )}
             <button
               className="btnGhost btnSm"
-              onClick={() => {
-                data.setSelectedSession(null);
-                data.setAnalyticsSessionId(null);
-              }}
+              onClick={() => selectSession(null)}
             >
               ← 返回项目列表
             </button>
@@ -432,7 +449,7 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
                   onSelectDetail={data.setSelectedDetail}
                   onEnterProject={() => {
                     const latest = group.sessions[0];
-                    if (latest) data.setSelectedSession(latest.sessionId);
+                    if (latest) selectSession(latest.sessionId);
                   }}
                   onNewRemoteThread={
                     remoteEnabled
@@ -460,16 +477,14 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
       ) : (
         <div className={styles.layout}>
           <SessionList
+            activeRow={activeRow}
             sessionGroups={data.sessionGroups}
             sessions={data.sessions}
             selectedSession={data.selectedSession}
             collapsedGroups={data.collapsedGroups}
             eventCount={data.events.length + data.globalLogs.length}
             remoteThreads={data.remoteThreads}
-            onSelectSession={(sid) => {
-              data.setSelectedSession(sid);
-              data.setAnalyticsSessionId(null);
-            }}
+            onSelectSession={selectSession}
             onToggleGroup={data.toggleGroup}
             onSaveRemark={async (cwd, remark) => {
               await updateProjectRemarkApi(cwd, remark);
@@ -487,6 +502,7 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
               selectedSession={data.selectedSession}
               sessions={data.sessions}
               timeline={data.visibleTimeline}
+              timelineStatus={data.timelineStatus}
               filterPreset={data.filter.filterPreset}
               enabledTypes={data.filter.enabledTypes}
               filterSearch={data.filter.filterSearch}
@@ -513,16 +529,18 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
               }}
             >
               <input
-                value={remotePrompt}
-                onChange={(e) => setRemotePrompt(e.target.value)}
+                key={selectedSessionSummary.sessionId}
+                value={draft?.text ?? ''}
+                readOnly={draft?.sending}
+                onChange={(e) => updateDraft(selectedSessionSummary.sessionId, e.target.value)}
                 placeholder={
                   selectedRemoteThread
                     ? `继续远程对话 #${selectedRemoteThread.shortId}`
                     : '在当前项目中新建远程对话'
                 }
               />
-              <button type="submit" className="btnPrimary btnSm" disabled={remoteSending || !remotePrompt.trim()}>
-                {remoteSending ? '发送中…' : '发送'}
+              <button type="submit" className="btnPrimary btnSm" disabled={draft?.sending || !draft?.text.trim()}>
+                {draft?.sending ? '发送中…' : '发送'}
               </button>
             </form>
           )}

@@ -24,17 +24,20 @@ export const useEventFilter = () => {
   const [agentRoleFilter, setAgentRoleFilter] = useState<AgentRoleFilter>("all");
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
 
+  const showAllTypes = () => {
+    setFilterPreset("all");
+    setEnabledTypes(new Set(ALL_EVENT_TYPES));
+  };
+
   const setPreset = (preset: "compact" | "all") => {
     if (preset === "all" && filterPreset === "all" && enabledTypes.size === ALL_EVENT_TYPES.length) {
       setFilterPreset("all");
       setEnabledTypes(new Set());
+    } else if (preset === "all") {
+      showAllTypes();
     } else {
-      setFilterPreset(preset);
-      setEnabledTypes(
-        preset === "compact"
-          ? new Set(COMPACT_EVENT_TYPES)
-          : new Set(ALL_EVENT_TYPES),
-      );
+      setFilterPreset("compact");
+      setEnabledTypes(new Set(COMPACT_EVENT_TYPES));
     }
   };
 
@@ -119,6 +122,7 @@ export const useEventFilter = () => {
     setFilterSearch,
     setAgentRoleFilter,
     setSelectedAgentId,
+    showAllTypes,
     setPreset,
     toggleType,
     filterTimeline,

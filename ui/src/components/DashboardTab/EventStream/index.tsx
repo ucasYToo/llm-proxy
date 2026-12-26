@@ -10,6 +10,7 @@ interface Props {
   selectedSession: string | null;
   sessions: SessionSummary[];
   timeline: TimelineEntry[];
+  timelineStatus: "loading" | "ready" | "failed";
   filterPreset: FilterPreset;
   enabledTypes: Set<EventTypeFilter>;
   filterSearch: string;
@@ -32,6 +33,7 @@ const EventStream = ({
   selectedSession,
   sessions,
   timeline,
+  timelineStatus,
   filterPreset,
   enabledTypes,
   filterSearch,
@@ -78,8 +80,9 @@ const EventStream = ({
       />
 
       {timeline.length === 0 ? (
-        <div className={styles.emptyHint}>
-          暂无事件。在终端运行 <code>claude-llm-proxy hook install</code> 把 hook 注册到 Claude Code。
+        <div className={styles.emptyHint} role="status">
+          {timelineStatus === "loading" ? "正在加载会话…" :
+            timelineStatus === "failed" ? "会话加载失败，请重新打开会话。" : "这里还没有匹配的事件"}
         </div>
       ) : (
         <ul className={styles.eventList}>

@@ -153,7 +153,7 @@ const StatusBarPanel = () => {
                   className={`${styles.miniIcon}${isActive ? ` ${styles.miniIconActive}` : ""}`}
                   title={group.folder}
                   onClick={() => {
-                    if (latestSid) { data.setSelectedSession(latestSid); data.setAnalyticsSessionId(null); }
+                    if (latestSid) data.selectSession(latestSid);
                   }}
                 >
                   {letter}
@@ -178,7 +178,7 @@ const StatusBarPanel = () => {
               selectedSession={data.selectedSession}
               collapsedGroups={data.collapsedGroups}
               eventCount={data.events.length + data.globalLogs.length}
-              onSelectSession={(sid) => { data.setSelectedSession(sid); data.setAnalyticsSessionId(null); }}
+              onSelectSession={data.selectSession}
               onToggleGroup={data.toggleGroup}
               onSaveRemark={async (cwd, remark) => {
                 await updateProjectRemarkApi(cwd, remark);
@@ -196,6 +196,7 @@ const StatusBarPanel = () => {
               selectedSession={data.selectedSession}
               sessions={data.sessions}
               timeline={data.visibleTimeline}
+              timelineStatus={data.timelineStatus}
               filterPreset={data.filter.filterPreset}
               enabledTypes={data.filter.enabledTypes}
               filterSearch={data.filter.filterSearch}

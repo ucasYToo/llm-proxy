@@ -30,6 +30,7 @@ export function useDashboardData() {
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
   const [sessionTimeline, setSessionTimeline] = useState<TimelineEntry[]>([]);
+  const [timelineStatus, setTimelineStatus] = useState<"loading" | "ready" | "failed">("ready");
   const [sseStatus, setSseStatus] = useState<SseStatus>("connecting");
   const [selectedDetail, setSelectedDetail] = useState<SelectedDetail | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
@@ -44,8 +45,6 @@ export function useDashboardData() {
 
   const esRef = useRef<EventSource | null>(null);
   const selectedSessionRef = useRef(selectedSession);
-  selectedSessionRef.current = selectedSession;
-
   const filter = useEventFilter();
 
   const refreshSessionsNow = useCallback(async () => {
@@ -99,15 +98,6 @@ export function useDashboardData() {
     if (instanceRes.status === "fulfilled") setRemoteInstances(instanceRes.value.instances);
   }, []);
 
-  const loadSessionTimeline = useCallback(async (sessionId: string) => {
-    try {
-      const res = await fetchSessionTimeline(sessionId, 200);
-      setSessionTimeline(res.entries);
-    } catch {
-      // ignore
-    }
-  }, []);
-
   useEffect(() => {
     void loadInitial();
     void fetchCaffeinate()
@@ -116,12 +106,43 @@ export function useDashboardData() {
   }, [loadInitial]);
 
   useEffect(() => {
-    if (!selectedSession) {
-      setSessionTimeline([]);
-      return;
+    if (!selectedSession) return;
+    let active = true;
+    void fetchSessionTimeline(selectedSession, 200).then(({ entries }) => {
+      if (!active || selectedSessionRef.current !== selectedSession) return;
+      // Keep any live events received while the snapshot was in flight.
+      setSessionTimeline((live) => {
+        if (!live.length) return entries;
+        const key = (e: TimelineEntry) => e.kind === "hook" ? "h:" + e.hook.id : "l:" + e.log.id;
+        const seen = new Set(live.map(key));
+        return [...live, ...entries.filter((e) => !seen.has(key(e)))].slice(0, MAX_BUFFER);
+      });
+      setTimelineStatus("ready");
+    }).catch(() => {
+      if (active && selectedSessionRef.current === selectedSession) setTimelineStatus("failed");
+    });
+    return () => { active = false; };
+  }, [selectedSession]);
+
+  const selectSession = (id: string | null, fromFinder = false) => {
+    setSelectedDetail(null);
+    setAnalyticsSessionId(null);
+    if (id !== selectedSessionRef.current || fromFinder) {
+      filter.setFilterSearch("");
+      filter.setSelectedAgentId(null);
+      filter.setAgentRoleFilter("all");
+      if (fromFinder) filter.showAllTypes();
     }
-    void loadSessionTimeline(selectedSession);
-  }, [selectedSession, loadSessionTimeline]);
+    if (id) {
+      const key = sessions.find((s) => s.sessionId === id)?.cwd ?? UNKNOWN_GROUP_KEY;
+      setCollapsedGroups((groups) => groups.has(key) ? new Set([...groups].filter((k) => k !== key)) : groups);
+    }
+    if (id === selectedSessionRef.current) return;
+    selectedSessionRef.current = id;
+    setSelectedSession(id);
+    setSessionTimeline([]);
+    setTimelineStatus(id ? "loading" : "ready");
+  };
 
   useEffect(() => {
     const es = new EventSource("/api/events");
@@ -234,11 +255,10 @@ export function useDashboardData() {
     if (!confirm("清空所有记录？")) return;
     try {
       await clearHooks();
+      selectSession(null);
       setEvents([]);
       setGlobalLogs([]);
-      setSessionTimeline([]);
       setSessions([]);
-      setSelectedDetail(null);
     } catch (e) {
       alert("清空失败：" + String(e));
     }
@@ -331,8 +351,9 @@ export function useDashboardData() {
     globalLogs,
     sessions,
     selectedSession,
-    setSelectedSession,
+    selectSession,
     sessionTimeline,
+    timelineStatus,
     sseStatus,
     selectedDetail,
     setSelectedDetail,

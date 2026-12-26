@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { type Ref, useMemo, useState } from "react";
 import type { RemoteThread, SessionSummary } from "../../../lib/api";
 import type { SessionGroup } from "../types";
 import { basename, shortSession, formatTime } from "../utils";
@@ -42,6 +42,7 @@ const remoteThreadTooltip = (thread: RemoteThread): string =>
   `#${thread.shortId} · ${REMOTE_STATUS_LABELS[thread.status]}\n${thread.title || thread.cwd || thread.id}`;
 
 interface Props {
+  activeRow?: Ref<HTMLButtonElement>;
   sessionGroups: SessionGroup[];
   sessions: SessionSummary[];
   selectedSession: string | null;
@@ -54,6 +55,7 @@ interface Props {
 }
 
 const SessionList = ({
+  activeRow,
   sessionGroups,
   sessions,
   selectedSession,
@@ -145,6 +147,7 @@ const SessionList = ({
               <button
                 type="button"
                 className={styles.sessionGroupHeader}
+                aria-expanded={!collapsed}
                 onClick={() => onToggleGroup(group.key)}
                 title={group.cwd ?? group.folder}
               >
@@ -231,6 +234,8 @@ const SessionList = ({
                     return (
                       <button
                         key={s.sessionId}
+                        ref={selectedSession === s.sessionId ? activeRow : undefined}
+                        aria-current={selectedSession === s.sessionId ? "true" : undefined}
                         className={`${styles.sessionItem} ${styles.sessionItemNested}${selectedSession === s.sessionId ? ` ${styles.sessionItemActive}` : ""}`}
                         onClick={() => onSelectSession(s.sessionId)}
                         title={tooltip}

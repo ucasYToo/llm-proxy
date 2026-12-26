@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 3.1.0 (2026-12-26)
+
+- Claude Code 和 Codex 看板新增「查找会话」。按 ⌘K 或 Ctrl+K，用标题、路径或 ID 在当前看板定位会话，回车直接打开时间轴。Claude Code 还支持按项目备注查找。
+- 侧边栏新增 [Pasa](https://github.com/ucasYToo/pasa/blob/main/README.zh-CN.md) 项目入口，方便了解跨 Agent 轨迹管理。打开看板不会连接 Pasa 或上传会话。
+- 随包提供的 Claude Super Agent 升级至 0.3.0。构建时只复制运行所需的代码、资源与许可文件，避免将不同版本的嵌套依赖一起打入 npm 包。
+
+- SuperAgent 工作区支持选用 Codex CLI，飞书会话和后台 Worker 使用所选引擎。新派发的 Worker 默认启用全部 8 个 Worker 工具。
 
 - SuperAgent 工作台增加任务执行详情、Worker 忙闲、计划编辑、记忆文件树及飞书测试私聊。
 

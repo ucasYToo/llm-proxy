@@ -4,7 +4,11 @@
 
 它主要解决中文互联网环境里的几个实际问题：多上游模型代理、Claude Code hook 可视化、费用统计、飞书通知，以及从 Web/飞书远程继续或新建本机 Claude Code 对话。
 
-当前版本：**3.0.0**
+当前版本 **3.1.0**
+
+> **想在一个地方回看多个 Agent 的工作？** 试试我们的新项目 [Pasa](https://github.com/ucasYToo/pasa/blob/main/README.zh-CN.md)。为 Claude Code、Codex 或 DeepSeek Harness 开启本地观察后，你照常在各个仓库里工作，就能在 Pasa Club 统一查看新会话和运行轨迹。由 Pasa 派发的任务还能一路看到主助手派活、Worker 执行、影子复核和最终交付。
+>
+> 运行 `npx --yes pasa-cli --demo` 可先体验示例任务。两个项目独立运行，Pasa 不会自动导入本工具的历史日志。
 
 ## 适合谁
 
@@ -30,6 +34,8 @@
 - **SQLite 存储**：日志、费用、hook、远程线程和进度卡片都落在本地数据库。
 
 ## 安装
+
+SuperAgent 0.3.0 随工具提供。使用该功能需要 Node.js 22.16 或更高版本。
 
 ```bash
 npm install -g llm-proxy-view
@@ -91,6 +97,8 @@ claude-proxy raw-bodies uninstall
 
 ## Dashboard
 
+在 **Dashboard** 或 **Codex** 页点「查找会话」，也可以按 `⌘K` 或 `Ctrl+K`。输入标题、项目路径或会话 ID 的一部分，Claude Code 还支持项目备注。用空格组合关键词，例如 `docs 登录`。用 ↑ ↓ 选择，回车打开对应时间轴，Esc 退出。查找范围限于当前看板已加载的会话摘要。
+
 Claude 和 Codex 概览各自显示最近四个项目，其余项目列在下方。点击日志详情标题栏的 ID 可复制完整值。侧边栏折叠状态会在刷新后保留。
 
 启动时带上 `--ui` 后，Dashboard 会由同一个代理进程提供。
@@ -104,7 +112,7 @@ Claude 和 Codex 概览各自显示最近四个项目，其余项目列在下方
 
 ## Codex Dashboard
 
-Codex 接入只覆盖本地对话日志；Web/飞书远程会话暂不接入 Codex。Codex Tab 沿用主 Dashboard 的项目总览、Session 侧栏、事件筛选和详情抽屉，并使用独立的 Codex 主题色。它通过 Codex command hooks 采集用户消息、助手最终回复、工具调用和生命周期事件；需要排查模型原文时，可以手动开启 Codex 本地 Rollout Trace。两种方式都不代理模型请求，也不修改 ChatGPT 登录状态或 API 地址。
+Codex 看板只采集本地对话日志。若要通过飞书使用 Codex CLI，请在 [SuperAgent 工作区](#在飞书启用-superagent)选择运行引擎。Codex Tab 沿用主 Dashboard 的项目总览、Session 侧栏、事件筛选和详情抽屉，并使用独立的 Codex 主题色。它通过 Codex command hooks 采集用户消息、助手最终回复、工具调用和生命周期事件；需要排查模型原文时，可以手动开启 Codex 本地 Rollout Trace。两种方式都不代理模型请求，也不修改 ChatGPT 登录状态或 API 地址。
 
 Codex Tab 支持独立配置钉钉和飞书自定义机器人 webhook，不会读取或修改 Claude Dashboard 的通知开关与凭证。`Stop`、`SubagentStop` 分别推送任务和子代理完成；配置面板里的 `PermissionRequest` 用于推送 Codex 授权等待事件。
 
@@ -150,6 +158,8 @@ claude-proxy codex hook uninstall
 链路图可以直接打开：[docs/remote-bridge-flow.html](docs/remote-bridge-flow.html)
 
 ### 在飞书启用 SuperAgent
+
+在助手工作台的「工作区 → 运行引擎」选择 Claude Code 或 Codex CLI。使用 Codex 前，以启动宿主的系统用户执行 `codex login`。宿主默认从 PATH 查找 `codex`，也可在启动前设置 `CLAUDE_PROXY_SUPERAGENT_CODEX_COMMAND` 为可执行文件的绝对路径。
 
 在 `/superagent/` 的「飞书」页查看连接并测试已授权用户的私聊。机器人凭据和授权名单仍在 Remote Bridge 配置。「运行概览」和「后台 Worker」提供当前会话、任务进度与执行事件，「核心记忆」支持浏览文件和查看整理结果。
 

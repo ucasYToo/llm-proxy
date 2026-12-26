@@ -115,6 +115,7 @@ const Sidebar = ({ tab, onTabChange, activeTargetName, onShutdown, isShuttingDow
             key={item.id}
             className={`${styles.navItem}${tab === item.id ? ` ${styles.navItemActive}` : ""}${tab === "codex" && item.id === "codex" ? ` ${styles.codexNavActive}` : ""}`}
             onClick={() => onTabChange(item.id)}
+            aria-label={item.label}
             title={collapsed ? item.label : undefined}
           >
             <span className={styles.navIcon}>{item.icon}</span>
@@ -125,7 +126,25 @@ const Sidebar = ({ tab, onTabChange, activeTargetName, onShutdown, isShuttingDow
 
       {/* Footer */}
       <div className={styles.footer}>
-        {!collapsed && <UpdateControl />}
+        <a
+          className={styles.pasa}
+          href="https://github.com/ucasYToo/pasa/blob/main/README.zh-CN.md"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="在 Pasa 统一查看 Claude Code、Codex 和 DeepSeek Harness 的运行轨迹"
+          aria-label="了解 Pasa 的多 Agent 轨迹管理（在新窗口打开 GitHub）"
+        >
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect width="24" height="24" rx="7" fill="#eeeafe" />
+            <path d="M7.5 18V9.5a4.5 4.5 0 1 1 4.5 4.5h-1" stroke="#6251ba" strokeWidth="2.3" strokeLinecap="round" />
+            <circle cx="12" cy="9.5" r="1.6" fill="#6251ba" />
+          </svg>
+          {!collapsed && <span className={styles.navLabel2}>
+            <strong>Pasa ↗</strong>
+            <small>统一查看 Agent 轨迹</small>
+          </span>}
+        </a>
+        {!collapsed && <div className={styles.update}><UpdateControl /></div>}
         {!collapsed && (
           <button className={styles.shutdownBtn} onClick={onShutdown} disabled={isShuttingDown}>
             {isShuttingDown ? "关闭中…" : "关闭服务"}

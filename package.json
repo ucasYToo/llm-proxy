@@ -1,7 +1,7 @@
 {
   "name": "llm-proxy-view",
-  "version": "3.0.0",
-  "description": "LLM Proxy CLI - 代理转发和日志管理工具",
+  "version": "3.1.0",
+  "description": "Claude Code 本地代理与会话看板，支持 Codex 轨迹、费用统计和飞书远程协作",
   "bin": {
     "claude-proxy": "bin/cli.js",
     "claude-proxy-channel": "bin/channel.js"
@@ -24,8 +24,8 @@
     "app/macos-status-bar/bin/StatusBarApp"
   ],
   "scripts": {
-    "build": "rm -rf dist ui-dist && tsc && chmod +x bin/cli.js bin/channel.js && vite build && npm run build:statusbar",
-    "build:statusbar": "if [ \"$(uname)\" = Darwin ] && command -v swift >/dev/null 2>&1; then cd app/macos-status-bar && (swift build -c release && mkdir -p bin && cp -f .build/release/StatusBarApp bin/StatusBarApp || echo 'Skipping macOS status bar build (swift build failed)'); else echo 'Skipping macOS status bar build (requires macOS with Swift)'; fi",
+    "build": "rm -rf dist ui-dist && tsc && node scripts/stage-superagent.cjs && chmod +x bin/cli.js bin/channel.js && vite build && npm run build:statusbar",
+    "build:statusbar": "if [ \"$(uname)\" = Darwin ] && command -v swift >/dev/null 2>&1; then cd app/macos-status-bar && (swift build -c release -Xswiftc -gnone && mkdir -p bin && cp -f .build/release/StatusBarApp bin/StatusBarApp || echo 'Skipping macOS status bar build (swift build failed)'); else echo 'Skipping macOS status bar build (requires macOS with Swift)'; fi",
     "dev": "tsx src/cli/index.ts",
     "dev:ui": "vite",
     "test": "jest --passWithNoTests"
@@ -36,6 +36,10 @@
   },
   "keywords": [
     "claude",
+    "claude-code",
+    "codex",
+    "agent-tracing",
+    "feishu",
     "llm",
     "proxy",
     "cli",
@@ -45,17 +49,19 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@larksuiteoapi/node-sdk": "^1.67.0",
+    "@larksuiteoapi/node-sdk": "^1.68.0",
     "@modelcontextprotocol/sdk": "^1.24.0",
     "@types/better-sqlite3": "^7.6.13",
     "better-sqlite3": "^12.10.0",
     "chalk": "^4.1.2",
-    "claude-super-agent": "file:vendor/claude-super-agent-0.2.0.tgz",
     "commander": "^11.1.0",
     "cors": "^2.8.5",
-    "express": "^4.18.2",
+    "cron-parser": "^5.4.0",
+    "express": "^4.21.2",
     "fs-extra": "^11.2.0",
+    "ipaddr.js": "^2.5.0",
     "ora": "^5.4.1",
+    "proper-lockfile": "^4.1.2",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "uuid": "^11.1.0",
@@ -70,6 +76,7 @@
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",
     "@vitejs/plugin-react": "^4.0.0",
+    "claude-super-agent": "file:vendor/claude-super-agent-0.3.0.tgz",
     "jest": "^29.6.4",
     "prettier": "^3.0.2",
     "timeout": "^0.2.1",
@@ -80,8 +87,5 @@
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org"
-  },
-  "bundleDependencies": [
-    "claude-super-agent"
-  ]
+  }
 }

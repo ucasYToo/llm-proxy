@@ -109,11 +109,13 @@ The Codex dashboard is intentionally separate from the Claude dashboard. Codex R
 
 The embedded console shares the host Feishu clients for connection status and explicit allowlisted test messages.
 
+The SuperAgent workspace selects Claude Code or Codex CLI. The host can supply the Codex executable through `CLAUDE_PROXY_SUPERAGENT_CODEX_COMMAND`.
+
 Binding a SuperAgent bot prepares its workspace before the first message. The npm package owns the starter files and reads workspace defaults beneath personal memory overrides.
 
 A private message from an unlisted SuperAgent user receives their own app-scoped open ID and setup guidance. The operator grants access in the bot settings. The assistant package owns the per-message Typing reaction lifecycle.
 
-The optional `superagent` bot handler uses the bundled `claude-super-agent` npm package. Its adapter in `src/remote/superagent.ts` mounts `/superagent/` and resolves the bot, authorized scope and existing SDK client for each delivery. Test the vendored archive from both a standalone consumer and the compiled host when refreshing it.
+The optional `superagent` bot handler uses the locked `claude-super-agent` dev dependency in source. The build copies its runtime and license into `dist/vendor` while npm installs the runtime dependencies through the host. Its adapter in `src/remote/superagent.ts` mounts `/superagent/` and resolves the bot, authorized scope and existing SDK client for each delivery. Test the vendored archive from both a standalone consumer and the compiled host when refreshing it.
 
 Remote bridge has two delivery paths:
 
@@ -169,6 +171,8 @@ Rules:
 ## Frontend Notes
 
 The dashboard is a working console, not a marketing page. Keep layouts compact and scan-friendly.
+
+The Claude and Codex tabs share the ⌘K / Ctrl+K session finder UI. Each supplies only its own loaded summaries. Keep trace bodies out of search and keep remote drafts tied to their session. The Pasa link opens public documentation on demand and sends no dashboard state.
 
 Remote UI expectations:
 

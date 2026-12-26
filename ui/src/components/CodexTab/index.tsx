@@ -33,6 +33,7 @@ import { HookDetailPanel } from "../HookDetailPanel";
 import { JsonViewer } from "../JsonViewer";
 import styles from "./index.module.css";
 import { PROJECT_CARD_LIMIT, ProjectOverviewList } from "../ProjectOverviewList";
+import SessionFinder from "../SessionFinder";
 
 type KindFilter = "all" | "conversation" | "model" | "tool";
 
@@ -153,6 +154,7 @@ export default function CodexTab({ config, onRefresh }: Props) {
   const [globalTimeline, setGlobalTimeline] = useState<CodexTimelineEntry[]>([]);
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
   const [sessionTimeline, setSessionTimeline] = useState<CodexTimelineEntry[]>([]);
+  const [timelineStatus, setTimelineStatus] = useState<"loading" | "ready" | "failed">("ready");
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const [hookDetail, setHookDetail] = useState<HookEntry | null>(null);
   const [traceSelection, setTraceSelection] = useState<CodexTraceEventSummary | null>(null);
@@ -169,19 +171,16 @@ export default function CodexTab({ config, onRefresh }: Props) {
   const [sse, setSse] = useState<"connecting" | "live" | "offline">("connecting");
   const [caffeinate, setCaffeinateState] = useState({ supported: false, active: false });
   const selectedRef = useRef<string | null>(null);
+  const activeRow = useRef<HTMLButtonElement>(null);
   const baseRequestRef = useRef<Promise<void> | null>(null);
   const baseRefreshPendingRef = useRef(false);
   const timelineAbortRef = useRef<AbortController | null>(null);
-  const hookDetailRequestRef = useRef<string | null>(null);
+  const detailRequestRef = useRef(0);
   const notify = useNotifications({
     notifications: config.codexNotifications ?? {},
     onRefresh,
     scope: "codex",
   });
-
-  useEffect(() => {
-    selectedRef.current = selectedSession;
-  }, [selectedSession]);
 
   const loadBase = useCallback(async () => {
     if (baseRequestRef.current) {
@@ -217,7 +216,17 @@ export default function CodexTab({ config, onRefresh }: Props) {
     timelineAbortRef.current = controller;
     try {
       const result = await fetchCodexTimeline(sessionId, controller.signal);
-      if (!controller.signal.aborted) setSessionTimeline(result.entries);
+      if (controller.signal.aborted) return;
+      setSessionTimeline((live) => {
+        if (!live.length) return result.entries;
+        const hooks = new Set(live.map((entry) => entry.kind === "hook" ? entry.hook.id : null));
+        return [...live, ...result.entries.filter((entry) => entry.kind !== "hook" || !hooks.has(entry.hook.id))];
+      });
+      setTimelineStatus("ready");
+    } catch (reason) {
+      if (controller.signal.aborted) return;
+      setTimelineStatus("failed");
+      setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       if (timelineAbortRef.current === controller) timelineAbortRef.current = null;
     }
@@ -234,15 +243,7 @@ export default function CodexTab({ config, onRefresh }: Props) {
   }, [loadBase]);
 
   useEffect(() => {
-    if (!selectedSession) {
-      timelineAbortRef.current?.abort();
-      setSessionTimeline([]);
-      return;
-    }
-    void loadTimeline(selectedSession).catch((reason) => {
-      if (reason instanceof DOMException && reason.name === "AbortError") return;
-      setError(reason instanceof Error ? reason.message : String(reason));
-    });
+    if (selectedSession) void loadTimeline(selectedSession);
   }, [loadTimeline, selectedSession]);
 
   useEffect(() => {
@@ -419,53 +420,69 @@ export default function CodexTab({ config, onRefresh }: Props) {
     }
   };
 
-  const openTraceDetail = async (entry: CodexTraceEventSummary) => {
-    setTraceSelection(entry);
-    setTraceDetail(null);
-    setDetailLoading(true);
-    setError(null);
-    try {
-      setTraceDetail(await fetchCodexTraceEventDetail(entry.bundleId, entry.seq));
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setDetailLoading(false);
-    }
-  };
-
-  const openHookDetail = async (hook: HookEntry) => {
-    hookDetailRequestRef.current = hook.id;
-    setHookDetail(hook);
-    setError(null);
-    try {
-      const detail = await fetchCodexHookDetail(hook.id);
-      if (hookDetailRequestRef.current === hook.id) setHookDetail(detail.hook);
-    } catch (reason) {
-      if (hookDetailRequestRef.current === hook.id) {
-        setError(reason instanceof Error ? reason.message : String(reason));
-      }
-    }
-  };
-
-  const openEntry = (entry: CodexTimelineEntry) => {
-    if (entry.kind === "hook") void openHookDetail(entry.hook);
-    else void openTraceDetail(entry);
-  };
-
-  const closeTraceDetail = () => {
+  const closeDetail = useCallback(() => {
+    detailRequestRef.current++;
+    setHookDetail(null);
     setTraceSelection(null);
     setTraceDetail(null);
+    setDetailLoading(false);
+  }, []);
+
+  useEffect(() => {
+    if (!traceSelection) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.isComposing) closeDetail();
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [traceSelection, closeDetail]);
+
+  const openEntry = async (entry: CodexTimelineEntry) => {
+    closeDetail();
+    const request = detailRequestRef.current;
+    setError(null);
+    try {
+      if (entry.kind === "hook") {
+        setHookDetail(entry.hook);
+        const detail = await fetchCodexHookDetail(entry.hook.id);
+        if (request === detailRequestRef.current) setHookDetail(detail.hook);
+      } else {
+        setTraceSelection(entry);
+        setDetailLoading(true);
+        const detail = await fetchCodexTraceEventDetail(entry.bundleId, entry.seq);
+        if (request === detailRequestRef.current) setTraceDetail(detail);
+      }
+    } catch (reason) {
+      if (request === detailRequestRef.current) setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      if (request === detailRequestRef.current) setDetailLoading(false);
+    }
+  };
+
+  const selectSession = (id: string | null, fromFinder = false) => {
+    closeDetail();
+    if (id !== selectedRef.current || fromFinder) {
+      setFilter("all");
+      setQuery("");
+    }
+    if (id) {
+      const key = sessions.find((session) => session.sessionId === id)?.cwd ?? UNKNOWN_PROJECT;
+      setCollapsedGroups((groups) => groups.has(key) ? new Set([...groups].filter((k) => k !== key)) : groups);
+      requestAnimationFrame(() => activeRow.current?.scrollIntoView({ block: "nearest" }));
+    }
+    if (id === selectedRef.current) return;
+    timelineAbortRef.current?.abort();
+    selectedRef.current = id;
+    setSelectedSession(id);
+    setSessionTimeline([]);
+    setTimelineStatus(id ? "loading" : "ready");
   };
 
   const clearData = async () => {
     if (!confirm("确认停止原文采集并清空 Codex hooks、trace 文件和索引？Claude 日志不会受影响。")) return;
     try {
       await clearCodexDataApi();
-      setSelectedSession(null);
-      setSessionTimeline([]);
-      hookDetailRequestRef.current = null;
-      setHookDetail(null);
-      closeTraceDetail();
+      selectSession(null);
       setCaptureMessage("采集已关闭；完全退出 Codex 后，当前进程才会停止写入。trace 文件已清空。");
       await loadBase();
     } catch (reason) {
@@ -560,8 +577,14 @@ export default function CodexTab({ config, onRefresh }: Props) {
         <span className={styles.summaryLabel}>
           {overview.sessionCount} 会话 · {overview.hookCount} hooks · {overview.traceBundleCount} traces
         </span>
+        <SessionFinder
+          runtime="codex"
+          sessions={sessions}
+          onSelect={(id) => selectSession(id, true)}
+          disabled={!!hookDetail || !!traceSelection}
+        />
         {selectedSession && (
-          <button type="button" className="btnGhost btnSm" onClick={() => setSelectedSession(null)}>
+          <button type="button" className="btnGhost btnSm" onClick={() => selectSession(null)}>
             ← 返回项目列表
           </button>
         )}
@@ -650,7 +673,7 @@ export default function CodexTab({ config, onRefresh }: Props) {
                     type="button"
                     className={styles.projectCardHeaderBtn}
                     disabled={group.sessions.length === 0}
-                    onClick={() => group.sessions[0] && setSelectedSession(group.sessions[0].sessionId)}
+                    onClick={() => group.sessions[0] && selectSession(group.sessions[0].sessionId)}
                     title={group.cwd ?? group.folder}
                   >
                     <span>{group.folder}</span>
@@ -673,7 +696,7 @@ export default function CodexTab({ config, onRefresh }: Props) {
             key: g.key, name: g.folder, cwd: g.cwd, title: g.sessions[0]?.title,
             event: g.events[0] ? entryName(g.events[0]) : g.sessions[0]?.lastEventName,
             lastEventAt: g.lastEventAt, sessions: g.sessions.length, events: g.events.length,
-            open: () => g.sessions.length ? setSelectedSession(g.sessions[0].sessionId) : g.events[0] && openEntry(g.events[0]),
+            open: () => g.sessions.length ? selectSession(g.sessions[0].sessionId) : g.events[0] && openEntry(g.events[0]),
           }))} />
         </div>
       ) : (
@@ -683,7 +706,7 @@ export default function CodexTab({ config, onRefresh }: Props) {
               <span>全部 Session</span>
               <span className={styles.sessionListHeaderBadge}>{sessions.length} 个</span>
             </div>
-            <button type="button" className={styles.sessionItem} onClick={() => setSelectedSession(null)}>
+            <button type="button" className={styles.sessionItem} onClick={() => selectSession(null)}>
               <span className={styles.sessionItemTitle}>项目总览</span>
               <span className={styles.sessionItemMeta}>{globalTimeline.length} 条最近事件</span>
             </button>
@@ -694,6 +717,7 @@ export default function CodexTab({ config, onRefresh }: Props) {
                   <button
                     type="button"
                     className={styles.sessionGroupHeader}
+                    aria-expanded={!collapsed}
                     onClick={() => toggleGroup(group.key)}
                     title={group.cwd ?? group.folder}
                   >
@@ -709,8 +733,10 @@ export default function CodexTab({ config, onRefresh }: Props) {
                           type="button"
                           className={`${styles.sessionItem} ${styles.sessionItemNested}${selectedSession === session.sessionId ? ` ${styles.sessionItemActive}` : ""}`}
                           key={session.sessionId}
-                          onClick={() => setSelectedSession(session.sessionId)}
-                          title={`${session.title ?? session.sessionId}\n${session.cwd ?? ""}`}
+                          ref={selectedSession === session.sessionId ? activeRow : undefined}
+                          aria-current={selectedSession === session.sessionId ? "true" : undefined}
+                          onClick={() => selectSession(session.sessionId)}
+                          title={`${session.title ?? ""}\n${session.sessionId}\n${session.cwd ?? ""}`.trim()}
                         >
                           <span className={styles.sessionItemTitleText}>{session.title || shortId(session.sessionId)}</span>
                           <span className={styles.sessionItemMeta}>
@@ -751,7 +777,10 @@ export default function CodexTab({ config, onRefresh }: Props) {
               />
             </div>
             {visibleTimeline.length === 0 ? (
-              <div className={styles.emptyHint}>这里还没有匹配的事件</div>
+              <div className={styles.emptyHint} role="status">
+                {timelineStatus === "loading" ? "正在加载会话…" :
+                  timelineStatus === "failed" ? "会话加载失败，请重新打开会话。" : "这里还没有匹配的事件"}
+              </div>
             ) : (
               <div className={styles.eventList}>
                 {visibleTimeline.map((entry) => renderEvent(entry, true))}
@@ -761,22 +790,16 @@ export default function CodexTab({ config, onRefresh }: Props) {
         </div>
       )}
 
-      <HookDetailPanel
-        entry={hookDetail}
-        onClose={() => {
-          hookDetailRequestRef.current = null;
-          setHookDetail(null);
-        }}
-      />
+      <HookDetailPanel entry={hookDetail} onClose={closeDetail} />
       {traceSelection && (
-        <div className={styles.traceBackdrop} onClick={closeTraceDetail}>
+        <div className={styles.traceBackdrop} onClick={closeDetail}>
           <aside className={styles.traceDetailPanel} onClick={(event) => event.stopPropagation()}>
             <header>
               <div>
                 <span>rollout trace</span>
                 <strong>{traceSelection.eventType}</strong>
               </div>
-              <button type="button" className="btnGhost btnSm" onClick={closeTraceDetail}>✕</button>
+              <button type="button" className="btnGhost btnSm" onClick={closeDetail}>✕</button>
             </header>
             <div className={styles.traceMeta}>
               <span>seq {traceSelection.seq}</span>

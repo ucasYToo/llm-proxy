@@ -74,10 +74,10 @@ Runtime state:
 - Codex currently supports hooks plus optional local trace inspection. Do not proxy Codex API traffic or route Codex through Remote Bridge unless a task explicitly expands that scope.
 - Feishu remote replies should not use topic replies; progress is one patched card and final output is normal text.
 - In CLI delivery mode, an explicit `remote_reply` is the final text for that turn; do not also forward the CLI result.
-- For SuperAgent, an empty allowlist permits the private open-ID lookup only. Never dispatch an unauthorized message to Claude. The package marks accepted private messages on receipt, using the bot that received them.
+- For SuperAgent, an empty allowlist permits the private open-ID lookup only. Authorize messages before dispatching them to either workspace engine (Claude or Codex). The package marks accepted private messages on receipt, using the bot that received them.
 - Let the package initialize the allowed workspaces of enabled SuperAgent bots on binding and reload. Existing project files and personal memory must survive.
 - Resolve console test messages against the current enabled SuperAgent bot, its workspace and its authorized recipient before sending.
-- Route each bot to its configured handler once. SuperAgent lives in the npm dependency; the host owns authorization, workspace resolution and existing Feishu connections in `src/remote/superagent.ts`.
+- Route each bot to its configured handler once. Stage the locked SuperAgent dev dependency via `scripts/stage-superagent.cjs` during the build. Keep its runtime dependencies in the host manifest and verify an installed tarball without the source tree. The host owns authorization, workspace resolution and existing Feishu connections in `src/remote/superagent.ts`.
 - Feishu Remote Bridge may run multiple bots; preserve `sourceBotId` on threads/messages/cards so outbound text and card patches use the original bot, and keep each bot's `defaultCwd` independent.
 - Feishu remote file return is handled by the Dashboard-installed project skill under each bot's `defaultCwd`; keep its API token-protected and keep file paths constrained to the remote thread cwd.
 - Use the default `cli` Remote Bridge delivery mode unless a task explicitly targets Claude Code custom channels.
@@ -91,6 +91,8 @@ Runtime state:
 ## Frontend Guidance
 
 - Treat the dashboard as an operational console.
+- Keep SessionFinder local to the active dashboard. Search loaded summaries only. Switching sessions must keep timeline requests and remote drafts scoped to their session.
+- Keep the optional Pasa sidebar link static. Never attach session data or initiate background requests to Pasa.
 - Keep remote controls compact and close to project/session context.
 - Avoid card-in-card layouts.
 - Ensure long text truncates cleanly in event rows, session rows, and remote status labels.
