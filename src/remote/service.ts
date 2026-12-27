@@ -1,3 +1,5 @@
+import { legacyFeishuOwner } from "./feishu/platform";
+import { tr } from "../lib/locale";
 import fs from "fs";
 import { readConfig } from "../config/store";
 import { getKnownProjects } from "../core/session";
@@ -162,10 +164,10 @@ const normalizeCwd = (cwd: string | null | undefined): string | null => {
 
 export const assertAllowedCwd = (cwd: string): void => {
   if (!fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) {
-    throw new Error(`cwd does not exist or is not a directory: ${cwd}`);
+    throw new Error(tr(`工作目录不存在或不是目录：${cwd}`, `cwd does not exist or is not a directory: ${cwd}`));
   }
   if (!isCwdAllowed(cwd)) {
-    throw new Error(`cwd is not allowed by remoteBridge.allowedCwds: ${cwd}`);
+    throw new Error(tr(`工作目录未列入 remoteBridge.allowedCwds：${cwd}`, `cwd is not allowed by remoteBridge.allowedCwds: ${cwd}`));
   }
 };
 
@@ -210,12 +212,19 @@ const isThreadVisibleToInput = (
   input: {
     source: RemoteSource;
     sourceBotId?: string | null;
+    sourceThreadId?: string | null;
     sourceUserId?: string | null;
     sourceChatId?: string | null;
   },
 ): boolean => {
   if (thread.source !== input.source) return false;
-  if (thread.sourceBotId && thread.sourceBotId !== input.sourceBotId) return false;
+  if (thread.source === "feishu" && !thread.sourceBotId) {
+    const owner = legacyFeishuOwner(readConfig().remoteBridge?.feishu?.bots);
+    if (!owner || owner !== input.sourceBotId) return false;
+  } else if (thread.sourceBotId !== (input.sourceBotId ?? null)) return false;
+  if (thread.source === "wechat" &&
+      (!thread.sourceThreadId || thread.sourceThreadId !== input.sourceThreadId ||
+       !thread.sourceBotId || !thread.sourceUserId || !thread.sourceChatId)) return false;
   if (thread.sourceChatId && thread.sourceChatId !== input.sourceChatId) return false;
   if (thread.sourceUserId && thread.sourceUserId !== input.sourceUserId) return false;
   return true;
@@ -226,12 +235,13 @@ const assertThreadVisibleToInput = (
   input: {
     source: RemoteSource;
     sourceBotId?: string | null;
+    sourceThreadId?: string | null;
     sourceUserId?: string | null;
     sourceChatId?: string | null;
   },
 ): void => {
   if (!isThreadVisibleToInput(thread, input)) {
-    throw new Error(`remote thread is not visible to this ${input.source} context`);
+    throw new Error(tr(`当前 ${input.source} 无权查看此对话`, `remote thread is not visible to this ${input.source} context`));
   }
 };
 
@@ -282,7 +292,7 @@ const dispatchToInstance = (
     if (sent) emitRemoteEvent("message", sent);
     if (updatedThread) emitRemoteEvent("thread", updatedThread);
     updateProgressSnapshot(message.id, (snapshot) =>
-      markProgressRunning(snapshot, "已投递到 Claude Code channel"),
+      markProgressRunning(snapshot, tr("已投递到 Claude Code channel", "Sent to Claude Code channel")),
     );
   }
   return ok;
@@ -311,6 +321,7 @@ const insertAndDeliverOutbound = async (
     threadId: thread.id,
     direction: "outbound",
     source: thread.source,
+    sourceBotId: thread.sourceBotId,
     text,
     status: "delivered",
   });
@@ -387,7 +398,9 @@ const dispatchToCli = (
         const delivered = updateRemoteMessageStatus(message.id, "delivered");
         if (delivered) emitRemoteEvent("message", delivered);
         const linkedThread = updateRemoteThread(thread.id, {
-          claudeSessionId: sessionId ?? latestThread.claudeSessionId,
+          claudeSessionId: thread.source === "wechat" && latestThread.claudeSessionId
+            ? latestThread.claudeSessionId
+            : sessionId ?? latestThread.claudeSessionId,
         });
         if (linkedThread) emitRemoteEvent("thread", linkedThread);
         if (cliReplyState.explicitFinalText !== null) return;
@@ -403,7 +416,7 @@ const dispatchToCli = (
       const runningThread = updateRemoteThread(thread.id, { status: "running" });
       if (runningThread) emitRemoteEvent("thread", runningThread);
       updateProgressSnapshot(message.id, (snapshot) =>
-        markProgressRunning(snapshot, "Claude 正在处理"),
+        markProgressRunning(snapshot),
       );
 
       const config = readConfig().remoteBridge;
@@ -471,7 +484,7 @@ const dispatchToCli = (
       }
 
       const failureText = stoppedByUser
-        ? "用户已停止远程任务"
+        ? tr("用户已停止远程任务", "The user stopped the remote task")
         : result.error ?? "Claude CLI failed";
       updateProgressSnapshot(message.id, (snapshot) =>
         markProgressFailed(snapshot, failureText),
@@ -487,8 +500,8 @@ const dispatchToCli = (
       await insertAndDeliverOutbound(
         failedThread ?? latestThread,
         stoppedByUser
-          ? `远程任务已停止 · #${thread.shortId}`
-          : `Claude CLI 执行失败：${result.error ?? "unknown error"}`,
+          ? tr(`远程任务已停止 · #${thread.shortId}`, `Remote task stopped · #${thread.shortId}`)
+          : tr(`Claude CLI 执行失败：${result.error ?? "unknown error"}`, `Claude CLI failed: ${result.error ?? "unknown error"}`),
         "error",
       );
     } finally {
@@ -520,7 +533,7 @@ const dispatchToCli = (
       if (failedThread) emitRemoteEvent("thread", failedThread);
       await insertAndDeliverOutbound(
         failedThread ?? latestThread,
-        `Claude CLI 执行失败：${err instanceof Error ? err.message : String(err)}`,
+        tr(`Claude CLI 执行失败：${err instanceof Error ? err.message : String(err)}`, `Claude CLI failed: ${err instanceof Error ? err.message : String(err)}`),
         "error",
       );
     })
@@ -537,21 +550,21 @@ export const stopRemoteThread = (
   const target = idOrShortId.trim().replace(/^#/, "");
   const thread = target ? getRemoteThread(target) : null;
   if (!thread) {
-    return { ok: false, thread: null, message: `找不到远程对话：${idOrShortId}` };
+    return { ok: false, thread: null, message: tr(`找不到远程对话：${idOrShortId}`, `Thread not found: ${idOrShortId}`) };
   }
   const stop = runningCliStops.get(thread.id);
   if (!stop) {
     return {
       ok: false,
       thread,
-      message: `#${thread.shortId} 当前没有可停止的 CLI 任务`,
+      message: tr(`#${thread.shortId} 当前没有可停止的 CLI 任务`, `No running CLI task in #${thread.shortId}`),
     };
   }
   stop();
   return {
     ok: true,
     thread,
-    message: `已请求停止远程任务 · #${thread.shortId}`,
+    message: tr(`已请求停止远程任务 · #${thread.shortId}`, `Stop requested · #${thread.shortId}`),
   };
 };
 
@@ -568,7 +581,7 @@ const maybeLaunchForThread = (thread: RemoteThread): void => {
       threadId: thread.id,
       direction: "system",
       source: thread.source,
-      text: `写入 MCP channel 配置失败: ${err instanceof Error ? err.message : String(err)}`,
+      text: tr(`写入 MCP channel 配置失败: ${err instanceof Error ? err.message : String(err)}`, `Could not save MCP channel settings: ${err instanceof Error ? err.message : String(err)}`),
       status: "failed",
     });
     emitRemoteEvent("message", system);
@@ -580,8 +593,8 @@ const maybeLaunchForThread = (thread: RemoteThread): void => {
     direction: "system",
     source: thread.source,
     text: result.ok
-      ? `已写入 ${mcpFile}，并尝试拉起 Claude Code: ${result.command}`
-      : `拉起 Claude Code 失败: ${result.error ?? result.command}`,
+      ? tr(`已写入 ${mcpFile}，并尝试拉起 Claude Code: ${result.command}`, `Saved ${mcpFile}. Attempted to start Claude Code: ${result.command}`)
+      : tr(`拉起 Claude Code 失败: ${result.error ?? result.command}`, `Could not start Claude Code: ${result.error ?? result.command}`),
     status: result.ok ? "sent" : "failed",
   });
   emitRemoteEvent("message", system);
@@ -597,7 +610,7 @@ export const launchRemoteBridgeChannelForCwd = (
   error?: string;
 } => {
   const normalized = normalizeCwd(cwd);
-  if (!normalized) throw new Error("cwd is required");
+  if (!normalized) throw new Error(tr("请填写工作目录", "cwd is required"));
   assertAllowedCwd(normalized);
   const install = installRemoteMcpConfig(normalized, getServerPort());
   const result = launchClaudeSession(
@@ -672,7 +685,7 @@ export const attachRemoteSession = (
   input: AttachRemoteSessionInput,
 ): RemoteThread => {
   const cwd = normalizeCwd(input.cwd);
-  if (!cwd) throw new Error("cwd is required");
+  if (!cwd) throw new Error(tr("请填写工作目录", "cwd is required"));
   assertAllowedCwd(cwd);
   const existing = queryRemoteThreads({ source: input.source, limit: 500 }).threads
     .filter((thread) => thread.claudeSessionId === input.claudeSessionId)
@@ -699,7 +712,7 @@ export const attachRemoteSession = (
     sourceChatId: input.sourceChatId,
     cwd,
     claudeSessionId: input.claudeSessionId,
-    title: input.title ?? `本地会话 ${input.claudeSessionId.slice(0, 8)}`,
+    title: input.title ?? tr(`本地会话 ${input.claudeSessionId.slice(0, 8)}`, `Local session ${input.claudeSessionId.slice(0, 8)}`),
   });
   emitRemoteEvent("thread", thread);
   const system = insertRemoteMessage({
@@ -707,7 +720,7 @@ export const attachRemoteSession = (
     direction: "system",
     source: input.source,
     sourceBotId: input.sourceBotId,
-    text: `已绑定本地 Claude session: ${input.claudeSessionId}`,
+    text: tr(`已绑定本地 Claude session: ${input.claudeSessionId}`, `Linked local Claude session: ${input.claudeSessionId}`),
     status: "delivered",
   });
   emitRemoteEvent("message", system);
@@ -717,9 +730,9 @@ export const attachRemoteSession = (
 export const sendRemoteMessage = (
   input: SendRemoteMessageInput,
 ): { thread: RemoteThread; message: RemoteMessage; dispatched: boolean } => {
-  if (maintenance()) throw new Error("服务正在更新，请稍后重试");
+  if (maintenance()) throw new Error(tr("服务正在更新，请稍后重试", "The service is updating. Try again later."));
   const text = input.text.trim();
-  if (!text) throw new Error("text is required");
+  if (!text) throw new Error(tr("请填写消息内容", "text is required"));
 
   const mode = input.mode ?? (input.threadId ? "continue" : "new");
   if (input.sourceMessageId) {
@@ -732,6 +745,7 @@ export const sendRemoteMessage = (
     if (existing) {
       const existingThread = getRemoteThread(existing.threadId);
       if (existingThread) {
+        assertThreadVisibleToInput(existingThread, input);
         return { thread: existingThread, message: existing, dispatched: false };
       }
     }
@@ -739,7 +753,7 @@ export const sendRemoteMessage = (
   let thread: RemoteThread | null = null;
   if (mode === "continue" && input.threadId) {
     thread = getRemoteThread(input.threadId);
-    if (!thread) throw new Error(`remote thread not found: ${input.threadId}`);
+    if (!thread) throw new Error(tr(`找不到远程对话：${input.threadId}`, `remote thread not found: ${input.threadId}`));
     assertThreadVisibleToInput(thread, input);
     if (input.claudeSessionId && !thread.claudeSessionId) {
       thread =
@@ -755,13 +769,14 @@ export const sendRemoteMessage = (
       sourceUserId: input.sourceUserId,
       sourceChatId: input.sourceChatId,
     });
+    if (thread) assertThreadVisibleToInput(thread, input);
   }
 
   if (!thread) {
     const cfg = readConfig().remoteBridge;
     const fallbackCwd = input.source === "feishu" ? cfg?.defaultCwd : undefined;
     const cwd = normalizeCwd(input.cwd ?? fallbackCwd);
-    if (!cwd) throw new Error("cwd is required for a new remote thread");
+    if (!cwd) throw new Error(tr("新建远程对话需要工作目录", "cwd is required for a new remote thread"));
     assertAllowedCwd(cwd);
     thread = createRemoteThread({
       source: input.source,
@@ -879,13 +894,13 @@ export const receiveRemoteReply = async (input: {
   origin?: "cli";
 }): Promise<RemoteMessage> => {
   const thread = getRemoteThread(input.remoteThreadId);
-  if (!thread) throw new Error(`remote thread not found: ${input.remoteThreadId}`);
+  if (!thread) throw new Error(tr(`找不到远程对话：${input.remoteThreadId}`, `remote thread not found: ${input.remoteThreadId}`));
   if (
     input.channelInstanceId &&
     thread.channelInstanceId &&
     thread.channelInstanceId !== input.channelInstanceId
   ) {
-    throw new Error("remote reply instance does not own this thread");
+    throw new Error(tr("当前回复实例不属于此对话", "remote reply instance does not own this thread"));
   }
   const final = input.final !== false;
   if (final && input.origin !== "cli") {
@@ -928,7 +943,7 @@ export const recordRemoteChannelDelivery = (input: {
       thread?.channelInstanceId &&
       thread.channelInstanceId !== input.instanceId
     ) {
-      throw new Error("delivery instance does not own this message");
+      throw new Error(tr("当前投递实例不属于此消息", "delivery instance does not own this message"));
     }
   }
   const message = updateRemoteMessageStatus(
@@ -957,12 +972,12 @@ export const receivePermissionRequest = (input: {
 }): void => {
   if (input.remoteThreadId) {
     const thread = getRemoteThread(input.remoteThreadId);
-    if (!thread) throw new Error(`remote thread not found: ${input.remoteThreadId}`);
+    if (!thread) throw new Error(tr(`找不到远程对话：${input.remoteThreadId}`, `remote thread not found: ${input.remoteThreadId}`));
     if (
       thread.channelInstanceId &&
       thread.channelInstanceId !== input.channelInstanceId
     ) {
-      throw new Error("permission request instance does not own this thread");
+      throw new Error(tr("当前审批请求实例不属于此对话", "permission request instance does not own this thread"));
     }
   }
   const permission = createRemotePermission({
@@ -985,8 +1000,8 @@ export const receivePermissionRequest = (input: {
       direction: "permission",
       source: updatedThread?.source ?? "web",
       text:
-        `Claude 请求执行 ${input.toolName}: ${input.description ?? ""}\n` +
-        `回复 同意 ${input.requestId} 或 拒绝 ${input.requestId}`,
+        tr(`Claude 请求执行 ${input.toolName}: ${input.description ?? ""}\n`, `Claude requests permission to run ${input.toolName}: ${input.description ?? ""}\n`) +
+        tr(`回复 同意 ${input.requestId} 或 拒绝 ${input.requestId}`, `Reply yes ${input.requestId} or no ${input.requestId}`),
       status: "sent",
     });
     emitRemoteEvent("message", message);
@@ -1014,7 +1029,7 @@ export const submitPermissionVerdict = (input: {
     const thread = getRemoteThread(permission.threadId);
     return !!thread && isThreadVisibleToInput(thread, input.source);
   });
-  if (!candidate) throw new Error(`permission request not found: ${input.requestId}`);
+  if (!candidate) throw new Error(tr(`找不到审批请求：${input.requestId}`, `permission request not found: ${input.requestId}`));
   if (candidate.channelInstanceId) {
     const delivered = pushRemoteChannelEvent(candidate.channelInstanceId, {
       type: "permission_verdict",
@@ -1022,11 +1037,11 @@ export const submitPermissionVerdict = (input: {
       behavior: input.behavior,
     });
     if (!delivered) {
-      throw new Error("permission target channel is offline");
+      throw new Error(tr("审批目标通道已离线", "permission target channel is offline"));
     }
   }
   const permission = resolveRemotePermissionById(candidate.id, input.behavior);
-  if (!permission) throw new Error(`permission request not found: ${input.requestId}`);
+  if (!permission) throw new Error(tr(`找不到审批请求：${input.requestId}`, `permission request not found: ${input.requestId}`));
   emitRemoteEvent("permission", permission);
   if (permission.threadId) {
     const updatedThread = updateRemoteThread(permission.threadId, {

@@ -1,3 +1,4 @@
+import { t as uiText, formatText } from "../../i18n";
 import { useEffect, useMemo, useState } from "react";
 import type {
   ModelPricing,
@@ -53,16 +54,16 @@ const parsePricingField = (s: string): number | undefined => {
 };
 
 const sourceLabel = (resolved: ResolvedPricingResponse | null): string => {
-  if (!resolved) return "加载中…";
+  if (!resolved) return uiText("加载中…");
   switch (resolved.source) {
     case "exact":
-      return `精确匹配 ${resolved.matchedKey}`;
+      return formatText("精确匹配 {0}", resolved.matchedKey);
     case "family":
-      return `家族兜底 ${resolved.matchedKey}`;
+      return formatText("家族兜底 {0}", resolved.matchedKey);
     case "default":
-      return "通用默认（按 Sonnet 4 估算）";
+      return uiText("通用默认（按 Sonnet 4 估算）");
     case "override":
-      return "已覆盖";
+      return uiText("已覆盖");
   }
 };
 
@@ -229,10 +230,10 @@ const TargetForm = ({ initial, onSave, onCancel }: TargetFormProps) => {
       onClick={(e) => e.target === e.currentTarget && onCancel()}
     >
       <div className={styles.modal}>
-        <h2>{initial ? "编辑目标" : "添加目标"}</h2>
+        <h2>{initial ? uiText("编辑目标") : uiText("添加目标")}</h2>
 
         <div className={styles.formGroup}>
-          <label>名称</label>
+          <label>{uiText("名称")}</label>
           <input
             type="text"
             value={name}
@@ -249,11 +250,11 @@ const TargetForm = ({ initial, onSave, onCancel }: TargetFormProps) => {
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://api.openai.com/v1"
           />
-          <p className={styles.formHint}>请求路径将直接拼接到此 URL 后面</p>
+          <p className={styles.formHint}>{uiText("请求路径将直接拼接到此 URL 后面")}</p>
         </div>
 
         <div className={styles.formGroup}>
-          <label>认证（Token）</label>
+          <label>{uiText("认证（Token）")}</label>
           <div className={styles.authRow}>
             <select
               className={styles.authTypeSelect}
@@ -262,7 +263,7 @@ const TargetForm = ({ initial, onSave, onCancel }: TargetFormProps) => {
             >
               <option value="bearer">Bearer</option>
               <option value="x-api-key">x-api-key</option>
-              <option value="custom">自定义 Header</option>
+              <option value="custom">{uiText("自定义 Header")}</option>
             </select>
             <input
               type={revealAuth ? "text" : "password"}
@@ -271,8 +272,8 @@ const TargetForm = ({ initial, onSave, onCancel }: TargetFormProps) => {
               onChange={(e) => handleAuthValueChange(e.target.value)}
               placeholder={
                 auth?.type === "bearer" || !auth?.type
-                  ? "sk-xxx（不要包含 Bearer 前缀）"
-                  : "Token 值"
+                  ? uiText("sk-xxx（不要包含 Bearer 前缀）")
+                  : uiText("Token 值")
               }
               autoComplete="off"
             />
@@ -280,27 +281,27 @@ const TargetForm = ({ initial, onSave, onCancel }: TargetFormProps) => {
               type="button"
               className="btnGhost btnSm"
               onClick={() => setRevealAuth((v) => !v)}
-              title={revealAuth ? "隐藏" : "显示"}
+              title={revealAuth ? uiText("隐藏") : uiText("显示")}
             >
-              {revealAuth ? "隐藏" : "显示"}
+              {revealAuth ? uiText("隐藏") : uiText("显示")}
             </button>
             <button
               type="button"
               className="btnGhost btnSm"
               onClick={handleCopyAuth}
               disabled={!auth?.value}
-              title="复制 Token 值"
+              title={uiText("复制 Token 值")}
             >
-              复制
+              {uiText("复制")}
             </button>
             {auth && (
               <button
                 type="button"
                 className="btnGhost btnSm"
                 onClick={handleClearAuth}
-                title="清除认证"
+                title={uiText("清除认证")}
               >
-                清除
+                {uiText("清除")}
               </button>
             )}
           </div>
@@ -310,21 +311,21 @@ const TargetForm = ({ initial, onSave, onCancel }: TargetFormProps) => {
               className={styles.authHeaderNameInput}
               value={auth.headerName ?? ""}
               onChange={(e) => handleAuthHeaderNameChange(e.target.value)}
-              placeholder="Header 名称（如 x-goog-api-key）"
+              placeholder={uiText("Header 名称（如 x-goog-api-key）")}
             />
           )}
           <p className={styles.formHint}>
-            发送请求时会自动拼成：
+            {uiText("发送请求时会自动拼成：")}
             {auth?.type === "x-api-key"
               ? "x-api-key: <token>"
               : auth?.type === "custom" && auth.headerName
                 ? `${auth.headerName}: <token>`
                 : "Authorization: Bearer <token>"}
-            。请直接填纯 Token，无需 Bearer 前缀。
+            {uiText("。请直接填纯 Token，无需 Bearer 前缀。")}
           </p>
           {legacyAuth && (
             <div className={styles.legacyAuthNotice}>
-              检测到 Headers 里有
+              {uiText("检测到 Headers 里有")}
               {" "}
               <code>
                 {legacyAuth.type === "bearer"
@@ -333,20 +334,20 @@ const TargetForm = ({ initial, onSave, onCancel }: TargetFormProps) => {
                     ? "x-api-key: …"
                     : `${legacyAuth.headerName}: …`}
               </code>
-              ，建议改用 Token 字段。
+              {uiText("，建议改用 Token 字段。")}
               <button
                 type="button"
                 className="btnGhost btnSm"
                 onClick={handleMigrateLegacyAuth}
               >
-                一键迁移
+                {uiText("一键迁移")}
               </button>
             </div>
           )}
         </div>
 
         <div className={styles.formGroup}>
-          <label>请求头（Headers）</label>
+          <label>{uiText("请求头（Headers）")}</label>
           <KVEditor
             pairs={headers}
             onChange={setHeaders}
@@ -357,7 +358,7 @@ const TargetForm = ({ initial, onSave, onCancel }: TargetFormProps) => {
         </div>
 
         <div className={styles.formGroup}>
-          <label>Body 追加参数</label>
+          <label>{uiText("Body 追加参数")}</label>
           <KVEditor
             pairs={bodyParams}
             onChange={setBodyParams}
@@ -366,12 +367,12 @@ const TargetForm = ({ initial, onSave, onCancel }: TargetFormProps) => {
             quickKeys={["model"]}
           />
           <p className={styles.formHint}>
-            值支持 JSON 格式（如 true、123、"字符串"）
+            {uiText("值支持 JSON 格式（如 true、123、\"字符串\"）")}
           </p>
         </div>
 
         <div className={styles.formGroup}>
-          <label>ANTHROPIC_MODEL（Claude Code 接入时同步写入）</label>
+          <label>{uiText("ANTHROPIC_MODEL（Claude Code 接入时同步写入）")}</label>
           <input
             type="text"
             value={anthropicModel}
@@ -379,19 +380,19 @@ const TargetForm = ({ initial, onSave, onCancel }: TargetFormProps) => {
             placeholder="claude-sonnet-4-6"
           />
           <p className={styles.formHint}>
-            接入 Claude Code 时会将该值写入 ~/.claude/settings.json 的 ANTHROPIC_MODEL 字段
+            {uiText("接入 Claude Code 时会将该值写入 ~/.claude/settings.json 的 ANTHROPIC_MODEL 字段")}
           </p>
         </div>
 
         <div className={styles.formGroup}>
           <label>
-            价格覆盖（可选，USD per 1M tokens）
+            {uiText("价格覆盖（可选，USD per 1M tokens）")}
             <span className={styles.pricingSourceTag}>
-              默认来源：{sourceLabel(resolvedDefault)}
+              {uiText("默认来源：")}{sourceLabel(resolvedDefault)}
             </span>
           </label>
           <p className={styles.formHint}>
-            留空使用系统默认单价（占位符即默认值）。任一字段填值即生效，仅覆盖填写的那一项。
+            {uiText("留空使用系统默认单价（占位符即默认值）。任一字段填值即生效，仅覆盖填写的那一项。")}
           </p>
           <div className={styles.pricingGrid}>
             <div className={styles.pricingRow}>
@@ -443,14 +444,14 @@ const TargetForm = ({ initial, onSave, onCancel }: TargetFormProps) => {
 
         <div className={styles.modalFooter}>
           <button className="btnGhost" onClick={onCancel}>
-            取消
+            {uiText("取消")}
           </button>
           <button
             className="btnPrimary"
             onClick={handleSave}
             disabled={!name.trim() || !url.trim()}
           >
-            保存
+            {uiText("保存")}
           </button>
         </div>
       </div>
@@ -540,9 +541,9 @@ const KVEditor = ({
                   onClick={() =>
                     setRevealMap((m) => ({ ...m, [pair._id]: !m[pair._id] }))
                   }
-                  title={revealed ? "隐藏" : "显示"}
+                  title={revealed ? uiText("隐藏") : uiText("显示")}
                 >
-                  {revealed ? "隐藏" : "显示"}
+                  {revealed ? uiText("隐藏") : uiText("显示")}
                 </button>
               )}
               <button
@@ -559,7 +560,7 @@ const KVEditor = ({
         className="btnGhost btnSm"
         onClick={() => onChange([...pairs, { key: "", value: "", _id: nextKvId() }])}
       >
-        + 添加
+        {uiText("+ 添加")}
       </button>
     </>
   );

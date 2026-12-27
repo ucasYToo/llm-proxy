@@ -1,3 +1,4 @@
+import * as vscode from "vscode";
 interface GenerateOptions {
   system: string;
   userMessage: string;
@@ -28,14 +29,14 @@ export async function generateWithLLM(options: GenerateOptions): Promise<string>
 
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw new Error(`LLM request failed (${res.status}): ${text.slice(0, 200)}`);
+    throw new Error(vscode.l10n.t("Model request failed ({0}) · {1}", res.status, text.slice(0, 200)));
   }
 
   const data = (await res.json()) as AnthropicResponse;
 
   const textBlock = data.content?.find((b) => b.type === "text");
   if (!textBlock?.text) {
-    throw new Error("Unexpected response format: no text content block");
+    throw new Error(vscode.l10n.t("Unexpected response format: no text content block"));
   }
 
   return textBlock.text.trim();

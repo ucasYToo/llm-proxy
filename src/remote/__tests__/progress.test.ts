@@ -79,7 +79,23 @@ describe("remote progress", () => {
 });
 
 describe("feishu progress card", () => {
+  const initial = process.env.LLM_PROXY_LANG;
+  afterEach(() => {
+    if (initial) process.env.LLM_PROXY_LANG = initial;
+    else delete process.env.LLM_PROXY_LANG;
+  });
+
+  test("uses English status and activity labels in English mode", () => {
+    process.env.LLM_PROXY_LANG = "en";
+    const snapshot = createInitialProgressSnapshot({ thread, message });
+    const json = JSON.stringify(buildFeishuProgressCard(snapshot));
+    expect(json).toContain("**Status** Queued · Waiting to start");
+    expect(json).toContain("Remote message received");
+    expect(json).not.toContain(message.text);
+  });
+
   test("builds compact shared interactive card config", () => {
+    process.env.LLM_PROXY_LANG = "zh-CN";
     const snapshot = {
       ...createInitialProgressSnapshot({ thread, message }),
       status: "done" as const,

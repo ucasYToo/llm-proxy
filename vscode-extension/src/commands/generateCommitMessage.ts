@@ -29,12 +29,12 @@ export async function generateCommitMessage(): Promise<void> {
   await vscode.window.withProgress(
     {
       location: vscode.ProgressLocation.SourceControl,
-      title: "Generating commit message...",
+      title: vscode.l10n.t("Generating commit message..."),
     },
     async () => {
       const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
       if (!workspaceFolder) {
-        vscode.window.showErrorMessage("No workspace folder open.");
+        vscode.window.showErrorMessage(vscode.l10n.t("No workspace folder open."));
         return;
       }
 
@@ -43,7 +43,7 @@ export async function generateCommitMessage(): Promise<void> {
         config = await fetchProxyConfig();
       } catch {
         vscode.window.showErrorMessage(
-          "Cannot connect to proxy. Is claude-llm-proxy running?",
+          vscode.l10n.t("Cannot connect to proxy. Is claude-llm-proxy running?"),
         );
         return;
       }
@@ -52,7 +52,7 @@ export async function generateCommitMessage(): Promise<void> {
       const target = getActiveTarget(config, channelId);
       if (!target) {
         vscode.window.showErrorMessage(
-          `No active target for channel "${channelId}".`,
+          vscode.l10n.t("No active target for channel “{0}”.", channelId),
         );
         return;
       }
@@ -61,7 +61,7 @@ export async function generateCommitMessage(): Promise<void> {
       const diffResult = getGitDiff(cwd, getMaxDiffLines());
       if (!diffResult.diff.trim()) {
         vscode.window.showWarningMessage(
-          "No changes detected. Stage some changes first.",
+          vscode.l10n.t("No changes detected. Stage some changes first."),
         );
         return;
       }
@@ -82,7 +82,7 @@ export async function generateCommitMessage(): Promise<void> {
         });
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        vscode.window.showErrorMessage(`Failed to generate: ${msg}`);
+        vscode.window.showErrorMessage(vscode.l10n.t("Could not generate a commit message · {0}", msg));
         return;
       }
 
@@ -92,7 +92,7 @@ export async function generateCommitMessage(): Promise<void> {
       } else {
         await vscode.env.clipboard.writeText(commitMessage);
         vscode.window.showInformationMessage(
-          "Commit message copied to clipboard (Git API not available).",
+          vscode.l10n.t("Commit message copied to clipboard (Git API not available)."),
         );
       }
     },

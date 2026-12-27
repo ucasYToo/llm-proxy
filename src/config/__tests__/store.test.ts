@@ -1,3 +1,4 @@
+import { legacyFeishuOwner } from "../../remote/feishu/platform";
 import type { Config } from "../../interfaces";
 import {
   mergeConfig,
@@ -36,7 +37,7 @@ const makeConfig = (): Config => ({
   claudeCodeChannelId: "default",
   notifications: {
     dingtalk: { enabled: true, accessToken: "ding-token", secret: "ding-secret" },
-    feishu: { enabled: true, webhookUrl: "https://hook.example", secret: "hook-secret" },
+    feishu: { enabled: true, webhookUrl: "https://open.feishu.cn/open-apis/bot/v2/hook/example", secret: "hook-secret" },
   },
   remoteBridge: {
     enabled: true,
@@ -102,7 +103,7 @@ describe("config export and import", () => {
     expect(merged.targets[0].headers.Authorization).toBe("Bearer header-secret");
     expect(merged.targets[0].headers["X-API-Key"]).toBe("header-api-key");
     expect(merged.notifications?.dingtalk?.accessToken).toBe("ding-token");
-    expect(merged.notifications?.feishu?.webhookUrl).toBe("https://hook.example");
+    expect(merged.notifications?.feishu?.webhookUrl).toBe("https://open.feishu.cn/open-apis/bot/v2/hook/example");
     expect(merged.remoteBridge?.authToken).toBe("remote-auth-token");
     expect(merged.remoteBridge?.web?.enabled).toBe(false);
     expect(merged.remoteBridge?.feishu?.appSecret).toBe("legacy-secret");
@@ -173,5 +174,83 @@ describe("config export and import", () => {
     const malformed = makeConfig() as unknown as Record<string, unknown>;
     malformed.logCollection = { captureOriginalBody: "yes" };
     expect(validateConfigImport(malformed)).toContain("capture flags");
+  });
+});
+
+describe("messaging channel isolation", () => {
+  const larkUrl = "https://open.larksuite.com/open-apis/bot/v2/hook/example";
+  const feishuUrl = "https://open.feishu.cn/open-apis/bot/v2/hook/example";
+  const account = { accountId: "test", ownerId: "owner", enabled: true, notifications: true, remote: false };
+
+  it("only maps pre-multi-bot history to the unambiguous domestic default", () => {
+    const domestic = { id: "default", appId: "cli_test" };
+    const lark = { id: "intl", appId: "cli_test", platform: "lark" as const };
+    expect(legacyFeishuOwner([domestic, lark])).toBe("default");
+    expect(legacyFeishuOwner([lark])).toBeUndefined();
+    expect(legacyFeishuOwner([domestic, { id: "another" }])).toBeUndefined();
+    expect(legacyFeishuOwner([{ ...domestic, notificationOnly: true }])).toBeUndefined();
+  });
+
+  it("keeps local accounts and independent Claude and Codex webhook secrets out of exports", () => {
+    const current = makeConfig();
+    current.remoteBridge!.wechat = { accounts: [account] };
+    current.notifications!.lark = { secret: "claude-sign", webhookUrl: larkUrl, delivery: "app" };
+    current.codexNotifications = { lark: { secret: "codex-sign", webhookUrl: larkUrl } };
+    const exported = sanitizeConfigForExport(current);
+    expect(exported.notifications?.lark).toEqual({});
+    expect(exported.codexNotifications?.lark).toEqual({});
+    expect(exported.remoteBridge?.wechat).toBeUndefined();
+    expect(validateConfigImport(exported)).toBeNull();
+    const merged = mergeConfig(exported, current);
+    expect(merged.notifications?.lark).toEqual(current.notifications?.lark);
+    expect(merged.codexNotifications?.lark).toEqual(current.codexNotifications?.lark);
+    expect(merged.remoteBridge?.wechat?.accounts).toEqual([account]);
+    exported.remoteBridge!.wechat = { accounts: [{ ...account, ownerId: "another" }] };
+    expect(validateConfigImport(exported)).toMatch(/WeChat/);
+    expect(mergeConfig(exported, current).remoteBridge?.wechat?.accounts).toEqual([account]);
+  });
+
+  it("never restores domestic credentials or pairing on an imported Lark app with identical IDs", () => {
+    const current = makeConfig();
+    current.remoteBridge!.feishu!.bots![0].localResume = { enabled: true, recipientOpenId: "ou_owner" };
+    const exported = sanitizeConfigForExport(current);
+    exported.remoteBridge!.feishu!.platform = "lark";
+    exported.remoteBridge!.feishu!.bots![0].platform = "lark";
+    const config = mergeConfig(exported, current).remoteBridge!.feishu!;
+    for (const item of [config, config.bots![0]]) {
+      expect(item.appSecret).toBeUndefined();
+      expect(item.encryptKey).toBeUndefined();
+      expect(item.verificationToken).toBeUndefined();
+    }
+    expect(config.bots![0].localResume).toBeUndefined();
+  });
+
+  it("scopes default bot, application and project uniqueness to a platform", () => {
+    const exported = sanitizeConfigForExport(makeConfig());
+    const bot = exported.remoteBridge!.feishu!.bots![0];
+    bot.localResume = { enabled: true, defaultBot: true, projects: ["/tmp"], recipientOpenId: "ou_test" };
+    const second = { ...bot, id: "lark-1", platform: "lark" as const };
+    exported.remoteBridge!.feishu!.bots!.push(second);
+    expect(validateConfigImport(exported)).toBeNull();
+    second.id = bot.id!;
+    expect(validateConfigImport(exported)).toMatch(/bot ID/);
+    second.id = "lark-1";
+    delete bot.platform;
+    exported.remoteBridge!.feishu!.bots![1].platform = "feishu";
+    expect(validateConfigImport(exported)).toMatch(/Duplicate application/);
+    second.appId = "another-app";
+    expect(validateConfigImport(exported)).toMatch(/默认/);
+  });
+
+  it("rejects cross-platform webhooks, invalid platforms and app delivery in Codex", () => {
+    const exported = sanitizeConfigForExport(makeConfig());
+    exported.notifications!.lark = { webhookUrl: feishuUrl };
+    expect(validateConfigImport(exported)).toMatch(/lark.webhookUrl/);
+    exported.notifications!.lark = { webhookUrl: larkUrl };
+    exported.codexNotifications = { lark: { delivery: "app" } };
+    expect(validateConfigImport(exported)).toMatch(/lark.delivery/);
+    delete exported.codexNotifications;
+    Object.assign(exported.remoteBridge!.feishu!.bots![0], { platform: "unknown" });
+    expect(validateConfigImport(exported)).toMatch(/platform/);
   });
 });

@@ -1,3 +1,4 @@
+import { formatText, t as uiText } from "../../../i18n";
 import type { HookEntry, LogEntry, SessionSummary, TimelineEntry } from "../../../lib/api";
 import type { EventTypeFilter, FilterPreset, SelectedDetail } from "../types";
 import type { AgentRoleFilter, AgentOption } from "../useEventFilter";
@@ -51,8 +52,8 @@ const EventStream = ({
   onSelectAgent,
 }: Props) => {
   const headerTitle = selectedSession
-    ? `${basename(sessions.find((s) => s.sessionId === selectedSession)?.cwd) || shortSession(selectedSession)} 时间轴`
-    : "全局事件流（实时）";
+    ? formatText("{0} 时间轴", basename(sessions.find((s) => s.sessionId === selectedSession)?.cwd) || shortSession(selectedSession))
+    : uiText("全局事件流（实时）");
 
   const scoped = !!selectedSession;
   const hideTarget = targetCount <= 1;
@@ -61,7 +62,7 @@ const EventStream = ({
     <section className={styles.eventStream}>
       <div className={styles.eventStreamHeader}>
         <span>{headerTitle}</span>
-        <span className={styles.eventStreamCount}>{timeline.length} 条</span>
+        <span className={styles.eventStreamCount}>{timeline.length} {uiText("条")}</span>
       </div>
 
       <EventFilterBar
@@ -81,8 +82,8 @@ const EventStream = ({
 
       {timeline.length === 0 ? (
         <div className={styles.emptyHint} role="status">
-          {timelineStatus === "loading" ? "正在加载会话…" :
-            timelineStatus === "failed" ? "会话加载失败，请重新打开会话。" : "这里还没有匹配的事件"}
+          {timelineStatus === "loading" ? uiText("正在加载会话…") :
+            timelineStatus === "failed" ? uiText("会话加载失败，请重新打开会话。") : uiText("这里还没有匹配的事件")}
         </div>
       ) : (
         <ul className={styles.eventList}>
@@ -238,12 +239,12 @@ export const LogRow = ({
       </span>
       {entry.agentId && (
         <span className={styles.agentRoleBadge} data-role="subagent">
-          {entry.agentType ?? "子"}
+          {entry.agentType ?? uiText("子")}
         </span>
       )}
       <span className={styles.logMeta}>
         {(entry.durationMs ?? 0) > 0 && <span>{entry.durationMs}ms</span>}
-        <span title="首包延迟">{formatTTFT(entry.firstChunkMs)}</span>
+        <span title={uiText("首包延迟")}>{formatTTFT(entry.firstChunkMs)}</span>
         <span title="tokens/sec (decode)">
           {formatTPS(entry.tokenUsage?.outputTokens, entry.durationMs, entry.firstChunkMs)}
         </span>

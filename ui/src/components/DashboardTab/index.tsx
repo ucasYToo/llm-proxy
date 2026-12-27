@@ -1,10 +1,9 @@
+import { t as uiText, formatText } from "../../i18n";
 import { NotificationControls } from "./NotificationControls";
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Config, HookStatus, RemoteBridgeConfig, RemoteThread, TimelineEntry } from '../../lib/api';
+import type { Config, HookStatus, RemoteThread, TimelineEntry } from '../../lib/api';
 import {
   sendRemoteMessageApi,
-  testFeishuApp,
-  updateRemoteBridge,
   updateProjectRemarkApi,
   fetchHookStatus,
   installHooksApi,
@@ -16,17 +15,11 @@ import SessionFinder from '../SessionFinder';
 import type { SessionGroup } from './types';
 import { cwdFromEntry, UNKNOWN_GROUP_KEY } from './utils';
 import { useDashboardData } from './useDashboardData';
-import { useNotifications } from './useNotifications';
 import SessionList from './SessionList';
 import EventStream from './EventStream';
-import DingTalkPanel from './DingTalkPanel';
-import FeishuPanel from './FeishuPanel';
-import MacosNotifyPanel from './MacosNotifyPanel';
-import RemoteBridgePanel from './RemoteBridgePanel';
 import ProjectCard from './ProjectCard';
 import styles from './index.module.css';
 import { ProjectOverviewList, PROJECT_CARD_LIMIT, type ProjectOverviewRow } from '../ProjectOverviewList';
-import { isShowFeishu } from '../../constant';
 
 interface Props {
   config: Config;
@@ -50,15 +43,8 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
       return next;
     });
   };
-  const [remoteConfigOpen, setRemoteConfigOpen] = useState(false);
-  const [remoteSaving, setRemoteSaving] = useState(false);
-  const [remoteTesting, setRemoteTesting] = useState(false);
   const [hookStatus, setHookStatus] = useState<HookStatus | null>(null);
   const [hookInstalling, setHookInstalling] = useState(false);
-  const notify = useNotifications({
-    notifications: config.notifications ?? {},
-    onRefresh,
-  });
 
   const eventsByProject = useMemo(() => {
     const sessionKeyMap = new Map<string, string>();
@@ -127,7 +113,7 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
     const first = orphanEvents[0];
     overflowRows.push({
       key: "__orphan__",
-      name: "其他事件",
+      name: uiText("其他事件"),
       cwd: null,
       sessions: 0,
       events: orphanEvents.length,
@@ -190,35 +176,9 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
     }
   };
 
-  const handleSaveRemoteBridge = async (next: RemoteBridgeConfig) => {
-    setRemoteSaving(true);
-    try {
-      await updateRemoteBridge(next);
-      await onRefresh();
-      await data.refreshRemote();
-      alert('远程对话配置已保存');
-    } catch (e) {
-      alert(e instanceof Error ? e.message : String(e));
-    } finally {
-      setRemoteSaving(false);
-    }
-  };
-
-  const handleTestFeishuApp = async (botId?: string, chatId?: string) => {
-    setRemoteTesting(true);
-    try {
-      await testFeishuApp(botId, chatId);
-      alert(chatId ? '已发送飞书测试消息' : '飞书应用凭证可用');
-    } catch (e) {
-      alert(e instanceof Error ? e.message : String(e));
-    } finally {
-      setRemoteTesting(false);
-    }
-  };
-
   const handleNewRemoteThread = async (cwd: string | null) => {
     if (!cwd) return;
-    const text = window.prompt('新建远程对话 Prompt');
+    const text = window.prompt(uiText("新建远程对话 Prompt"));
     if (!text?.trim()) return;
     try {
       await sendRemoteMessageApi({
@@ -262,10 +222,10 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
           />
           <span className={styles.statusLabel}>
             {data.sseStatus === 'open'
-              ? '实时连接'
+              ? uiText("实时连接")
               : data.sseStatus === 'closed'
-                ? '已断开'
-                : '连接中…'}
+                ? uiText("已断开")
+                : uiText("连接中…")}
           </span>
         </div>
 
@@ -276,7 +236,7 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
               className={`${styles.statusDot}${hookStatus.installed ? ` ${styles.statusDotOpen}` : ` ${styles.statusDotClosed}`}`}
             />
             <span className={styles.statusLabel}>
-              {hookStatus.installed ? '已连接' : '未安装'}
+              {hookStatus.installed ? uiText("已连接") : uiText("未安装")}
             </span>
             {!hookStatus.installed && (
               <button
@@ -285,26 +245,26 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
                 disabled={hookInstalling}
                 onClick={() => void handleInstallHooks()}
               >
-                {hookInstalling ? '安装中…' : '安装 Hooks'}
+                {hookInstalling ? uiText("安装中…") : uiText("安装 Hooks")}
               </button>
             )}
           </div>
         )}
 
-        <NotificationControls notify={notify} showFeishu={isShowFeishu} />
+        <NotificationControls config={config} onRefresh={onRefresh} onRemoteRefresh={data.refreshRemote} />
 
         {data.caffeinate.supported && (
           <div className={styles.toggleGroup}>
             <label
               className={styles.toggleChip}
-              title="启动 caffeinate -s -i：锁屏 / 合盖时也保持系统不睡眠"
+              title={uiText("启动 caffeinate -s -i：锁屏 / 合盖时也保持系统不睡眠")}
             >
               <input
                 type="checkbox"
                 checked={data.caffeinate.active}
                 onChange={(e) => void data.handleToggleCaffeinate(e.target.checked)}
               />
-              防止睡眠
+              {uiText("防止睡眠")}
             </label>
           </div>
         )}
@@ -312,26 +272,19 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
         <div className={styles.toolbarSpacer} />
 
         <div className={styles.toggleGroup}>
-          <span className={styles.toggleGroupLabel}>远程：</span>
+          <span className={styles.toggleGroupLabel}>{uiText("远程：")}</span>
           <span
             className={`${styles.statusDot}${hasRemoteRuntime ? ` ${styles.statusDotOpen}` : remoteEnabled ? '' : ` ${styles.statusDotClosed}`}`}
           />
           <span className={styles.statusLabel}>
             {!remoteEnabled
-              ? '未启用'
+              ? uiText("未启用")
               : remoteDeliveryMode === 'cli'
-                ? 'CLI fallback'
+                ? 'CLI'
                 : hasRemoteInstance
                 ? `${data.remoteInstances.length} channel`
-                : '等待 channel'}
+                : uiText("等待 channel")}
           </span>
-          <button
-            type="button"
-            className="btnGhost btnSm"
-            onClick={() => setRemoteConfigOpen((v) => !v)}
-          >
-            {remoteConfigOpen ? '收起配置' : '远程对话配置'}
-          </button>
         </div>
 
         <SessionFinder
@@ -344,78 +297,39 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
           <>
             {!data.analyticsSessionId && (
               <button className="btnGhost btnSm" onClick={() => data.setAnalyticsSessionId(data.selectedSession)}>
-                📊 会话分析
+                {uiText("📊 会话分析")}
               </button>
             )}
             {data.analyticsSessionId && (
               <button className="btnGhost btnSm" onClick={() => data.setAnalyticsSessionId(null)}>
-                ← 返回事件流
+                {uiText("← 返回事件流")}
               </button>
             )}
             <button
               className="btnGhost btnSm"
               onClick={() => selectSession(null)}
             >
-              ← 返回项目列表
+              {uiText("← 返回项目列表")}
             </button>
           </>
         )}
 
         <button className="btnGhost btnSm" onClick={data.handleClear}>
-          清空记录
+          {uiText("清空记录")}
         </button>
       </div>
 
-      {notify.macosOpen && (
-        <MacosNotifyPanel
-          events={notify.macos.events}
-          onChange={(next) => void notify.handleChangeMacosEvents(next)}
-        />
-      )}
-
-      {notify.dingtalkOpen && (
-        <DingTalkPanel
-          config={notify.dingtalk}
-          saving={notify.dingSaving}
-          testing={notify.dingTesting}
-          onSave={notify.handleSaveDingTalk}
-          onTest={notify.handleTestDingTalk}
-          onChangeEvents={(next) => void notify.handleChangeDingtalkEvents(next)}
-        />
-      )}
-
-      {isShowFeishu && notify.feishuOpen && (
-        <FeishuPanel
-          onReplyChange={onRefresh} config={notify.feishu}
-          saving={notify.feishuSaving}
-          testing={notify.feishuTesting}
-          onSave={notify.handleSaveFeishu}
-          onTest={notify.handleTestFeishu}
-          onChangeEvents={(next) => void notify.handleChangeFeishuEvents(next)}
-        />
-      )}
-
-      {remoteConfigOpen && (
-        <RemoteBridgePanel
-          config={config.remoteBridge}
-          saving={remoteSaving}
-          testing={remoteTesting}
-          onSave={(next) => void handleSaveRemoteBridge(next)}
-          onTest={(botId, chatId) => void handleTestFeishuApp(botId, chatId)}
-        />
-      )}
-
       {remoteEnabled && remoteUsesChannel && !hasRemoteInstance && (
         <div className={styles.remoteWarning}>
-          等待 Claude Code channel 连接。可在「远程对话配置」中切换到 CLI 执行。
+          {uiText("等待 Claude Code channel 连接。可在「消息渠道 → Remote Bridge」中切换到 CLI 执行。")}
         </div>
       )}
 
       {hookStatus !== null && !hookStatus.installed && (
         <div className={styles.setupPanel}>
           <div>
-            <strong>连接 Hooks</strong>
-            <p>安装后 Claude Code 会自动向本代理发送事件，方便你查看实时日志和转录。</p>
+            <strong>{uiText("连接 Hooks")}</strong>
+            <p>{uiText("安装后 Claude Code 会自动向本代理发送事件，方便你查看实时日志和转录。")}</p>
           </div>
           <button
             type="button"
@@ -423,7 +337,7 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
             disabled={hookInstalling}
             onClick={() => void handleInstallHooks()}
           >
-            {hookInstalling ? '安装中…' : '安装 Hooks'}
+            {hookInstalling ? uiText("安装中…") : uiText("安装 Hooks")}
           </button>
         </div>
       )}
@@ -433,8 +347,8 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
           {data.sessionGroups.length === 0 && orphanEvents.length === 0 ? (
             <div className={styles.emptyHint}>
               {hookStatus?.installed
-                ? '暂无活跃项目。等待 Claude Code 生成新会话时，这里会出现项目卡片。'
-                : '安装 Hooks 并启动 Claude Code 后，实时日志和项目卡片会自动出现。'}
+                ? uiText("暂无活跃项目。等待 Claude Code 生成新会话时，这里会出现项目卡片。")
+                : uiText("安装 Hooks 并启动 Claude Code 后，实时日志和项目卡片会自动出现。")}
             </div>
           ) : (
             <>
@@ -462,7 +376,7 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
               {orphanEvents.length > 0 && data.sessionGroups.length < PROJECT_CARD_LIMIT && (
                 <ProjectCard
                   key="__orphan__"
-                  folder="其他事件"
+                  folder={uiText("其他事件")}
                   cwd={null}
                   sessions={[]}
                   events={orphanEvents}
@@ -535,12 +449,12 @@ const DashboardTab = ({ config, onRefresh }: Props) => {
                 onChange={(e) => updateDraft(selectedSessionSummary.sessionId, e.target.value)}
                 placeholder={
                   selectedRemoteThread
-                    ? `继续远程对话 #${selectedRemoteThread.shortId}`
-                    : '在当前项目中新建远程对话'
+                    ? formatText("继续远程对话 #{0}", selectedRemoteThread.shortId)
+                    : uiText("在当前项目中新建远程对话")
                 }
               />
               <button type="submit" className="btnPrimary btnSm" disabled={draft?.sending || !draft?.text.trim()}>
-                {draft?.sending ? '发送中…' : '发送'}
+                {draft?.sending ? uiText("发送中…") : uiText("发送")}
               </button>
             </form>
           )}

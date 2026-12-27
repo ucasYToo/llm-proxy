@@ -1,7 +1,7 @@
 {
   "name": "claude-llm-proxy",
   "displayName": "Claude LLM Proxy",
-  "description": "Git commit message generation via LLM proxy, and session event stream viewer",
+  "description": "%description%",
   "version": "0.1.0",
   "publisher": "claude-proxy",
   "engines": {
@@ -29,20 +29,20 @@
       "claude-proxy-sidebar": [
         {
           "id": "claude-proxy.sessionStream",
-          "name": "Session Event Stream"
+          "name": "%sessions%"
         }
       ]
     },
     "viewsWelcome": [
       {
         "view": "claude-proxy.sessionStream",
-        "contents": "Session event stream & analysis.\n\nThis view is under development."
+        "contents": "%welcome%"
       }
     ],
     "commands": [
       {
         "command": "claude-proxy.generateCommitMessage",
-        "title": "Generate Commit Message",
+        "title": "%claude-proxy.generateCommitMessage%",
         "icon": {
           "light": "resources/icons/generate-light.svg",
           "dark": "resources/icons/generate-dark.svg"
@@ -51,7 +51,7 @@
       },
       {
         "command": "claude-proxy.runTerminalScript",
-        "title": "Run Terminal Script",
+        "title": "%claude-proxy.runTerminalScript%",
         "icon": {
           "light": "resources/icons/terminal-light.svg",
           "dark": "resources/icons/terminal-dark.svg"
@@ -80,17 +80,17 @@
         "claude-proxy.proxyPort": {
           "type": "number",
           "default": 1998,
-          "description": "Port of the local claude-llm-proxy server"
+          "description": "%claude-proxy.proxyPort.description%"
         },
         "claude-proxy.proxyHost": {
           "type": "string",
           "default": "localhost",
-          "description": "Host of the local claude-llm-proxy server"
+          "description": "%claude-proxy.proxyHost.description%"
         },
         "claude-proxy.channelId": {
           "type": "string",
           "default": "default",
-          "description": "Proxy channel ID to use for LLM requests"
+          "description": "%claude-proxy.channelId.description%"
         },
         "claude-proxy.commitMessage.language": {
           "type": "string",
@@ -99,27 +99,27 @@
             "en"
           ],
           "default": "zh",
-          "description": "Language for generated commit messages"
+          "description": "%claude-proxy.commitMessage.language.description%"
         },
         "claude-proxy.commitMessage.conventionalCommits": {
           "type": "boolean",
           "default": true,
-          "description": "Use Conventional Commits format (feat/fix/refactor/...)"
+          "description": "%claude-proxy.commitMessage.conventionalCommits.description%"
         },
         "claude-proxy.commitMessage.maxDiffLines": {
           "type": "number",
           "default": 500,
-          "description": "Maximum number of diff lines to send (truncated if exceeded)"
+          "description": "%claude-proxy.commitMessage.maxDiffLines.description%"
         },
         "claude-proxy.commitMessage.customPrompt": {
           "type": "string",
           "default": "",
-          "description": "Custom system prompt. Leave empty to use built-in template."
+          "description": "%claude-proxy.commitMessage.customPrompt.description%"
         },
         "claude-proxy.terminalScript": {
           "type": "string",
           "default": "claude --dangerously-skip-permissions",
-          "description": "Shell command to run when clicking the editor title bar button"
+          "description": "%claude-proxy.terminalScript.description%"
         }
       }
     }
@@ -133,5 +133,6 @@
     "@types/vscode": "^1.85.0",
     "@types/node": "^22.0.0",
     "typescript": "^5.2.2"
-  }
+  },
+  "l10n": "./l10n"
 }

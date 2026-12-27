@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../i18n";
 import BarChart from "../../shared/BarChart";
 import type { TimeRangeCostPoint } from "../types";
 import styles from "./index.module.css";
@@ -21,7 +22,7 @@ const CostTrendChart = ({ trend }: Props) => {
 
   return (
     <div className={styles.card}>
-      <h3 className={styles.title}>费用趋势（30天）</h3>
+      <h3 className={styles.title}>{uiText("费用趋势（30天）")}</h3>
       <div className={styles.chartWrap}>
         <BarChart
           data={chartData}
@@ -29,7 +30,7 @@ const CostTrendChart = ({ trend }: Props) => {
           showLabels={trend.length <= 15}
           showValues={false}
           formatValue={(v) => `$${v.toFixed(2)}`}
-          emptyText="暂无趋势数据"
+          emptyText={uiText("暂无趋势数据")}
         />
       </div>
     </div>

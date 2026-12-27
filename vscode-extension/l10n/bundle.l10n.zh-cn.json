@@ -1,0 +1,12 @@
+{
+  "Generating commit message...": "正在生成提交信息…",
+  "No workspace folder open.": "请先打开工作区文件夹。",
+  "Cannot connect to proxy. Is claude-llm-proxy running?": "无法连接本机代理，请检查服务是否运行。",
+  "No changes detected. Stage some changes first.": "未发现改动。请先暂存需要提交的改动。",
+  "Commit message copied to clipboard (Git API not available).": "Git API 不可用，提交信息已复制到剪贴板。",
+  "Unexpected response format: no text content block": "响应中没有文本内容。",
+  "No active target for channel “{0}”.": "通道“{0}”未选择活动目标。",
+  "Could not generate a commit message · {0}": "无法生成提交信息 · {0}",
+  "Model request failed ({0}) · {1}": "模型请求失败（{0}）· {1}",
+  "Proxy returned {0} · {1}": "代理返回 {0} · {1}"
+}

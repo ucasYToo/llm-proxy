@@ -17,6 +17,21 @@ const entry = (overrides: Partial<HookEntry> = {}): HookEntry => ({
 });
 
 describe("Codex webhook notifications", () => {
+  const originalLanguage = process.env.LLM_PROXY_LANG;
+  beforeEach(() => {
+    process.env.LLM_PROXY_LANG = "zh-CN";
+  });
+  afterEach(() => {
+    if (originalLanguage) process.env.LLM_PROXY_LANG = originalLanguage;
+    else delete process.env.LLM_PROXY_LANG;
+  });
+
+  test("formats English labels without changing the user's text", () => {
+    process.env.LLM_PROXY_LANG = "en";
+    const message = buildCodexWebhookMessage(entry());
+    expect(message.eventLabel).toBe("Task complete");
+    expect(message.feishuText).toContain("Final reply:\n任务已经完成。");
+  });
   test("maps supported Codex events to the shared channel switches", () => {
     expect(codexWebhookEventKey("Stop")).toBe("stop");
     expect(codexWebhookEventKey("SubagentStop")).toBe("subagentStop");

@@ -1,3 +1,4 @@
+import { locale, switchLanguage, t as uiText } from "../../i18n";
 import { NotificationControls } from "../DashboardTab/NotificationControls";
 import { useCallback, useEffect, useState } from "react";
 import { fetchConfig as apiFetchConfig, updateProjectRemarkApi } from "../../lib/api";
@@ -6,13 +7,8 @@ import { LogDetailPanel } from "../LogDetailPanel";
 import { HookDetailPanel } from "../HookDetailPanel";
 import SessionAnalyticsPanel from "../SessionAnalyticsPanel";
 import { useDashboardData } from "../DashboardTab/useDashboardData";
-import { useNotifications } from "../DashboardTab/useNotifications";
 import SessionList from "../DashboardTab/SessionList";
 import EventStream from "../DashboardTab/EventStream";
-import DingTalkPanel from "../DashboardTab/DingTalkPanel";
-import FeishuPanel from "../DashboardTab/FeishuPanel";
-import MacosNotifyPanel from "../DashboardTab/MacosNotifyPanel";
-import { isShowFeishu } from "../../constant";
 import styles from "./index.module.css";
 
 const StatusBarPanel = () => {
@@ -36,10 +32,6 @@ const StatusBarPanel = () => {
   useEffect(() => { void refreshConfig(); }, [refreshConfig]);
 
   const data = useDashboardData();
-  const notify = useNotifications({
-    notifications: config.notifications ?? {},
-    onRefresh: () => void refreshConfig(),
-  });
 
   return (
     <div className={styles.panel}>
@@ -52,9 +44,13 @@ const StatusBarPanel = () => {
         <span className={styles.headerSpacer} />
         <span className={styles.headerTitle}>LLM Proxy</span>
         <span className={styles.headerSpacer} />
+        <button className={styles.iconBtn} onClick={switchLanguage} type="button"
+          title={locale === "en" ? "切换到简体中文" : "Switch to English"}>
+          {locale === "en" ? "中" : "EN"}
+        </button>
         <button
           className={styles.iconBtn}
-          title="在浏览器中打开"
+          title={uiText("在浏览器中打开")}
           onClick={() => window.open(`${window.location.origin}/#dashboard`, "_blank")}
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
@@ -67,12 +63,12 @@ const StatusBarPanel = () => {
 
       {/* Controls strip */}
       <div className={styles.controls}>
-        <NotificationControls notify={notify} showFeishu={isShowFeishu} />
+        <NotificationControls config={config} onRefresh={refreshConfig} onRemoteRefresh={data.refreshRemote} />
 
         {data.caffeinate.supported && (
           <label className={`${styles.controlChip}${data.caffeinate.active ? ` ${styles.controlChipActive}` : ""}`}>
             <input type="checkbox" checked={data.caffeinate.active} onChange={(e) => void data.handleToggleCaffeinate(e.target.checked)} />
-            睡眠
+            {uiText("防止睡眠")}
           </label>
         )}
 
@@ -87,7 +83,7 @@ const StatusBarPanel = () => {
               <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M1 9V5M4 9V3M7 9V1" />
               </svg>
-              分析
+              {uiText("分析")}
             </button>
           )}
           {data.analyticsSessionId && (
@@ -95,40 +91,14 @@ const StatusBarPanel = () => {
               <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M3 1L1 5l2 4M7 1l2 4-2 4" />
               </svg>
-              事件流
+              {uiText("事件流")}
             </button>
           )}
           <button className={styles.controlBtnDanger} onClick={data.handleClear}>
-            清空
+            {uiText("清空")}
           </button>
         </div>
       </div>
-
-      {/* Notification config panels */}
-      {notify.macosOpen && (
-        <div className={styles.configSection}>
-          <MacosNotifyPanel events={notify.macos.events} onChange={(next) => void notify.handleChangeMacosEvents(next)} />
-        </div>
-      )}
-      {notify.dingtalkOpen && (
-        <div className={styles.configSection}>
-          <DingTalkPanel
-            config={notify.dingtalk} saving={notify.dingSaving} testing={notify.dingTesting}
-            onSave={notify.handleSaveDingTalk} onTest={notify.handleTestDingTalk}
-            onChangeEvents={(next) => void notify.handleChangeDingtalkEvents(next)}
-          />
-        </div>
-      )}
-      {isShowFeishu && notify.feishuOpen && (
-        <div className={styles.configSection}>
-          <FeishuPanel
-            onReplyChange={refreshConfig} config={notify.feishu} saving={notify.feishuSaving} testing={notify.feishuTesting}
-            onSave={notify.handleSaveFeishu}
-            onTest={notify.handleTestFeishu}
-            onChangeEvents={(next) => void notify.handleChangeFeishuEvents(next)}
-          />
-        </div>
-      )}
 
       {/* Split layout */}
       <div className={`${styles.layout}${sidebarCollapsed ? ` ${styles.layoutCollapsed}` : ""}`}>
@@ -137,7 +107,7 @@ const StatusBarPanel = () => {
             <button
               className={styles.miniToggle}
               onClick={() => setSidebarCollapsed(false)}
-              title="展开会话列表"
+              title={uiText("展开会话列表")}
             >
               <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M3 1 7 5 3 9" />
@@ -166,7 +136,7 @@ const StatusBarPanel = () => {
             <button
               className={styles.collapseToggle}
               onClick={() => setSidebarCollapsed(true)}
-              title="收起会话列表"
+              title={uiText("收起会话列表")}
             >
               <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M7 1 3 5 7 9" />

@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../i18n";
 import type { ToolUsageStats } from "../../../lib/api";
 
 interface Props {
@@ -17,7 +18,7 @@ export default function ToolHeatmap({ data }: Props) {
           fontStyle: "italic",
         }}
       >
-        暂无工具调用数据
+        {uiText("暂无工具调用数据")}
       </div>
     );
   }
@@ -42,10 +43,10 @@ export default function ToolHeatmap({ data }: Props) {
               textAlign: "left",
             }}
           >
-            <th style={thStyle}>工具</th>
-            <th style={{ ...thStyle, width: "40%" }}>调用次数</th>
-            <th style={{ ...thStyle, textAlign: "right" }}>平均耗时</th>
-            <th style={{ ...thStyle, textAlign: "right" }}>错误</th>
+            <th style={thStyle}>{uiText("工具")}</th>
+            <th style={{ ...thStyle, width: "40%" }}>{uiText("调用次数")}</th>
+            <th style={{ ...thStyle, textAlign: "right" }}>{uiText("平均耗时")}</th>
+            <th style={{ ...thStyle, textAlign: "right" }}>{uiText("错误")}</th>
           </tr>
         </thead>
         <tbody>

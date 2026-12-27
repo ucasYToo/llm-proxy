@@ -1,3 +1,4 @@
+import { t as uiText } from "../../i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   HookEntry,
@@ -247,12 +248,12 @@ export function useDashboardData() {
       const next = await setCaffeinate(active);
       setCaffeinateState(next);
     } catch (e) {
-      alert("切换防睡眠失败：" + String(e));
+      alert(uiText("切换防睡眠失败：") + String(e));
     }
   };
 
   const handleClear = async () => {
-    if (!confirm("清空所有记录？")) return;
+    if (!confirm(uiText("清空所有记录？"))) return;
     try {
       await clearHooks();
       selectSession(null);
@@ -260,7 +261,7 @@ export function useDashboardData() {
       setGlobalLogs([]);
       setSessions([]);
     } catch (e) {
-      alert("清空失败：" + String(e));
+      alert(uiText("清空失败：") + String(e));
     }
   };
 
@@ -306,7 +307,7 @@ export function useDashboardData() {
           key,
           cwd: s.cwd,
           remark: s.remark,
-          folder: basename(s.cwd) || (s.cwd ? s.cwd : "未知路径"),
+          folder: basename(s.cwd) || (s.cwd ? s.cwd : uiText("未知路径")),
           sessions: [s],
           lastEventAt: s.lastEventAt,
         });

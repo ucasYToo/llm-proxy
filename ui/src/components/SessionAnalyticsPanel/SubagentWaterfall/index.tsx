@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../i18n";
 import { useMemo } from "react";
 import type { SubagentRelation } from "../../../lib/api";
 
@@ -51,7 +52,7 @@ export default function SubagentWaterfall({ data }: Props) {
       const color = typeColorMap.get(item.agentType) ?? PALETTE[0];
       const durationLabel = item.durationMs
         ? formatDuration(item.durationMs)
-        : "运行中";
+        : uiText("运行中");
 
       return {
         key: item.agentId || `${item.agentType}-${i}`,
@@ -79,7 +80,7 @@ export default function SubagentWaterfall({ data }: Props) {
           fontStyle: "italic",
         }}
       >
-        无子代理记录
+        {uiText("无子代理记录")}
       </div>
     );
   }

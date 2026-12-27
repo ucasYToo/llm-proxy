@@ -11,7 +11,7 @@ import {
   listRemoteThreads,
   launchRemoteBridgeChannelForCwd,
 } from "../remote/service";
-import { updateRemoteThread } from "../storage/remote";
+import { getRemoteMessage, getRemoteThread, updateRemoteThread } from "../storage/remote";
 import {
   aggregateCostBySession,
   aggregateCostByTimeRange,
@@ -37,9 +37,12 @@ import { sendFeishuText } from "../notify/feishu";
 import { quoteMarkdown } from "../notify/transcript";
 import * as caffeinate from "../system/caffeinate";
 import { getServerPort } from "./state";
-import { localDashboard, loopback } from './local-admin';
+import { localDashboard, localDashboardRead, loopback } from './local-admin';
 import { preferences } from '../lib/local-settings';
-import { validateRemoteBridge } from '../config/store';
+import { validateRemoteBridge, validateNotifications } from "../config/store";
+import { handleWechatStop } from "../remote/wechat";
+import { platforms } from "../remote/feishu/platform";
+import { tr } from "../lib/locale";
 import { cancelNotificationPairing, sendAppHookNotice, handleLocalClaudeStop, startFeishuRemoteBridge, restartFeishuRemoteBridge, testFeishuApp } from "../remote/feishu";
 import { installRemoteMcpConfig } from "../remote/mcp-config";
 import {
@@ -175,6 +178,7 @@ const publicConfig = (config: Config): Config => ({
     ? {
         ...config.remoteBridge,
         authToken: undefined,
+        wechat: undefined,
         feishu: config.remoteBridge.feishu && {
           ...config.remoteBridge.feishu,
           bots: config.remoteBridge.feishu.bots?.filter(bot => !bot.notificationOnly),
@@ -202,13 +206,21 @@ const findRemoteFeishuSkillTarget = (
   return targets.find((target) => target.botId === botId) ?? null;
 };
 
+const localChannelActions = new Set([
+  "updateNotifications", "testFeishu", "testDingTalk", "testFeishuApp",
+  "updateRemoteBridge", "installRemoteBridgeChannel", "launchRemoteBridgeChannel",
+  "installRemoteFeishuSkill", "uninstallRemoteFeishuSkill",
+]);
+
 export const setupApiRoutes = (app: Express) => {
   // 查询配置或日志
   app.get("/api/query", (req: Request, res: Response) => {
     const type = req.query.type as string;
 
     if (type === "config") {
-      res.json({ ...publicConfig(readConfig()), serverPort: getServerPort() });
+      const config = publicConfig(readConfig());
+      const view = localDashboardRead(req) ? config : sanitizeConfigForExport(config);
+      res.set("Cache-Control", "no-store").json({ ...view, serverPort: getServerPort() });
       return;
     }
 
@@ -484,14 +496,18 @@ export const setupApiRoutes = (app: Express) => {
     });
 
     broadcast("hook", entry);
-    const managedLocalHook = rawBody.hook_event_name === event && loopback(req.socket.remoteAddress) &&
-        typeof req.headers["x-claude-proxy-hook"] === "string" && req.headers["x-claude-proxy-hook"] === preferences().hookKey &&
-        !req.headers["x-claude-proxy-remote-turn"];
+    const hookKey = req.headers["x-claude-proxy-hook"];
+    const remoteTurn = req.headers["x-claude-proxy-remote-turn"];
+    const managedHook = rawBody.hook_event_name === event && loopback(req.socket.remoteAddress) &&
+      typeof hookKey === "string" && hookKey.length > 0 && hookKey === preferences().hookKey;
+    const managedLocalHook = managedHook && !remoteTurn;
     if (managedLocalHook && (event === "Stop" || event === "StopFailure")) {
+      void handleWechatStop(rawBody).catch(() => console.warn("[wechat] Local notification failed"));
       void handleLocalClaudeStop(rawBody).catch(()=>console.warn("飞书本地会话通知发送失败"));
     }
 
-    if (toolName && toolName.includes("remote_reply") && sessionId) {
+    if (managedHook && typeof toolName === "string" && toolName.endsWith("remote_reply") &&
+        typeof sessionId === "string" && /^[\w-]{1,160}$/.test(sessionId) && cwd) {
       const toolInput = (rawBody.tool_input ?? null) as Record<string, unknown> | null;
       const remoteThreadId =
         typeof toolInput?.remote_thread_id === "string"
@@ -499,8 +515,18 @@ export const setupApiRoutes = (app: Express) => {
           : typeof toolInput?.remoteThreadId === "string"
             ? toolInput.remoteThreadId
             : null;
-      if (remoteThreadId) {
-        updateRemoteThread(remoteThreadId, { claudeSessionId: sessionId });
+      if (remoteThreadId && typeof cwd === "string" && path.isAbsolute(cwd)) {
+        // CLI hooks carry the original inbound message ID. MCP channel hooks
+        // run in a local Claude process and have a pinned instance instead.
+        const thread = getRemoteThread(remoteThreadId);
+        const message = typeof remoteTurn === "string" && remoteTurn ? getRemoteMessage(remoteTurn) : null;
+        const belongsToTurn = remoteTurn
+          ? message?.direction === "inbound" && message.threadId === thread?.id
+          : !!thread?.channelInstanceId;
+        if (belongsToTurn && thread && thread.id === remoteThreadId && !thread.claudeSessionId &&
+            thread.cwd && path.resolve(thread.cwd) === path.resolve(cwd)) {
+          updateRemoteThread(thread.id, { claudeSessionId: sessionId });
+        }
       }
     }
 
@@ -516,12 +542,12 @@ export const setupApiRoutes = (app: Express) => {
 
     const macos = notifications?.macos;
     const ding = notifications?.dingtalk;
-    const feishu = notifications?.feishu;
     const macosOn = !!evtKey && !!macos?.enabled && !!macos?.events?.[evtKey];
     const dingOn = !!evtKey && !!ding?.enabled && !!ding?.events?.[evtKey];
-    const feishuOn = !!evtKey && !!feishu?.enabled && !!feishu?.events?.[evtKey];
+    const activePlatforms = platforms.filter(platform =>
+      evtKey && notifications?.[platform]?.enabled && notifications[platform]?.events?.[evtKey]);
 
-    if ((macosOn || dingOn || feishuOn) && hookPayload && evtKey) {
+    if ((macosOn || dingOn || activePlatforms.length) && hookPayload && evtKey) {
       const projectName = projectBasename(entry.cwd);
       const sessionTail = sessionId ? sessionId.slice(-6) : "unknown";
       const title = projectName
@@ -540,13 +566,13 @@ export const setupApiRoutes = (app: Express) => {
       let eventLabel: string;
 
       if (hookPayload.hook_event_name === "Stop") {
-        body = `任务完成 · ${bodyTail}`;
+        body = `${tr("任务完成", "Task complete")} · ${bodyTail}`;
         sound = "Glass";
-        eventLabel = "任务完成";
+        eventLabel = tr("任务完成", "Task complete");
       } else if (hookPayload.hook_event_name === "SubagentStop") {
-        body = `子代理完成 · ${bodyTail}`;
+        body = `${tr("子代理完成", "Subagent complete")} · ${bodyTail}`;
         sound = "Tink";
-        eventLabel = "子代理完成";
+        eventLabel = tr("子代理完成", "Subagent complete");
       } else if (hookPayload.hook_event_name === "Notification") {
         const msg = hookPayload.message || "Claude Code notification";
         body = `${msg} · ${bodyTail}`;
@@ -568,7 +594,7 @@ export const setupApiRoutes = (app: Express) => {
             ? hookPayload.last_assistant_message
             : null;
         const sessionLine = aiTitle
-          ? `- 会话: ${aiTitle} (\`${sessionTail}\`)`
+          ? `- ${tr("会话", "Session")}: ${aiTitle} (\`${sessionTail}\`)`
           : `- session: \`${sessionTail}\``;
         const md = [
           `### ${title}`,
@@ -578,7 +604,7 @@ export const setupApiRoutes = (app: Express) => {
           projectName ? `- project: \`${projectName}\`` : null,
           `- time: ${new Date().toLocaleString()}`,
           lastAssistant
-            ? `\n**最后回复**\n\n${quoteMarkdown(lastAssistant)}`
+            ? `\n**${tr("最后回复", "Final reply")}**\n\n${quoteMarkdown(lastAssistant)}`
             : null,
         ]
           .filter(Boolean)
@@ -595,7 +621,9 @@ export const setupApiRoutes = (app: Express) => {
         });
       }
 
-      if (feishuOn && (feishu?.delivery==="app" || feishu?.webhookUrl)) {
+      for (const platform of activePlatforms) {
+        const feishu = notifications?.[platform];
+        if (!feishu) continue;
         const lastAssistant =
           hookPayload.hook_event_name === "Stop" || hookPayload.hook_event_name === "SubagentStop"
             ? hookPayload.last_assistant_message
@@ -603,21 +631,22 @@ export const setupApiRoutes = (app: Express) => {
         const lines = [
           title,
           `${eventLabel} (${event})`,
-          aiTitle ? `会话: ${aiTitle} (${sessionTail})` : `session: ${sessionTail}`,
+          aiTitle ? `${tr("会话", "Session")}: ${aiTitle} (${sessionTail})` : `session: ${sessionTail}`,
           projectName ? `project: ${projectName}` : null,
           `time: ${new Date().toLocaleString()}`,
-          lastAssistant ? `\n最后回复:\n${lastAssistant}` : null,
+          lastAssistant ? `\n${tr("最后回复", "Final reply")}:\n${lastAssistant}` : null,
         ].filter(Boolean);
         if(feishu.delivery==="app") {
           // Managed Stop hooks already send the resumable completion message.
-          if(loopback(req.socket.remoteAddress) && event === hookPayload.hook_event_name && evtKey!=="stop") void sendAppHookNotice(entry.cwd,lines.join("\n")).catch(()=>console.warn("飞书应用通知发送失败"));
+          if(loopback(req.socket.remoteAddress) && event === hookPayload.hook_event_name && evtKey!=="stop") void sendAppHookNotice(entry.cwd, lines.join("\n"), platform).catch(()=>console.warn("飞书应用通知发送失败"));
         } else if(feishu.webhookUrl) void sendFeishuText(
           feishu.webhookUrl,
           feishu.secret ?? "",
           lines.join("\n"),
+          platform,
         ).then((r) => {
           if (!r.ok) {
-            console.warn(`[feishu] 发送失败: ${r.error}`);
+            console.warn(`[${platform}] Send failed: ${r.error}`);
           }
         });
       }
@@ -630,6 +659,13 @@ export const setupApiRoutes = (app: Express) => {
   app.post("/api/set", async (req: Request, res: Response) => {
     try {
     const { action } = req.body;
+    if (localChannelActions.has(action)) {
+      res.set("Cache-Control", "no-store");
+      if (!localDashboard(req)) {
+        res.status(403).json({ error: "请通过本机 Dashboard 操作" });
+        return;
+      }
+    }
     const config = readConfig();
 
     switch (action) {
@@ -930,19 +966,20 @@ export const setupApiRoutes = (app: Express) => {
       }
 
       case "testFeishu": {
-        const { webhookUrl, secret, source } = req.body as {
-          webhookUrl?: string;
-          secret?: string;
-          source?: "claude" | "codex";
-        };
-        const notificationConfig = source === "codex" ? config.codexNotifications : config.notifications;
+        const { webhookUrl, secret, source, platform = "feishu" } = req.body;
+        if (platform !== "feishu" && platform !== "lark") {
+          res.status(400).json({ error: "Unknown messaging platform" });
+          return;
+        }
+        const settings = source === "codex" ? config.codexNotifications : config.notifications;
+        const channel = platform === "lark" ? settings?.lark : settings?.feishu;
         const productName = source === "codex" ? "Codex" : "Claude Code";
-        const url = webhookUrl ?? notificationConfig?.feishu?.webhookUrl ?? "";
-        const sec = secret ?? notificationConfig?.feishu?.secret ?? "";
+        const label = platform === "lark" ? "Lark" : tr("飞书", "Feishu");
         const r = await sendFeishuText(
-          url,
-          sec,
-          `${productName} 飞书通知测试 - 配置生效\n\ntime: ${new Date().toLocaleString()}`,
+          webhookUrl ?? channel?.webhookUrl ?? "",
+          secret ?? channel?.secret ?? "",
+          `${productName} · ${label} · ${tr("通知测试成功", "Test notification")}\n${new Date().toLocaleString()}`,
+          platform,
         );
         if (!r.ok) {
           res.status(400).json({ error: r.error ?? "send failed" });
@@ -960,43 +997,39 @@ export const setupApiRoutes = (app: Express) => {
         const prev = notificationScope === "codex"
           ? config.codexNotifications ?? {}
           : config.notifications ?? {};
-        if(notifications.feishu && (notifications.feishu.delivery!==undefined || prev.feishu?.delivery==="app")){
-          if(!localDashboard(req)){res.status(403).json({error:"请在本机配置飞书通知"});return;}
-          if(notifications.feishu.delivery!==undefined && (notificationScope==="codex" || notifications.feishu.delivery!=="webhook")){res.status(400).json({error:"请通过私聊绑定启用可回复通知"});return;}
+        const codex = notificationScope === "codex";
+        const error = validateNotifications(notifications, codex ? "config.codexNotifications" : "config.notifications");
+        if (!notifications || error) {
+          res.status(400).json({ error: error ?? "Missing notifications" });
+          return;
         }
-        if(notificationScope!=="codex" && (notifications.feishu?.delivery==="webhook" || notifications.feishu?.enabled===false)) cancelNotificationPairing();
+        for (const platform of platforms) {
+          const patch = notifications[platform];
+          if (!patch) continue;
+          if (patch.delivery === "app") {
+            res.status(400).json({ error: "请通过私聊绑定启用可回复通知" });
+            return;
+          }
+        }
         const next: NotificationSettings = { ...prev, ...notifications };
-        if (notifications.macos) {
-          next.macos = {
-            ...(prev.macos ?? {}),
-            ...notifications.macos,
-            events: notifications.macos.events
-              ? { ...(prev.macos?.events ?? {}), ...notifications.macos.events }
-              : prev.macos?.events,
+        for (const key of ["macos", "dingtalk", ...platforms] as const) {
+          const patch = notifications[key];
+          if (!patch) continue;
+          next[key] = {
+            ...prev[key],
+            ...patch,
+            events: patch.events ? { ...prev[key]?.events, ...patch.events } : prev[key]?.events,
           };
         }
-        if (notifications.dingtalk) {
-          next.dingtalk = {
-            ...(prev.dingtalk ?? {}),
-            ...notifications.dingtalk,
-            events: notifications.dingtalk.events
-              ? { ...(prev.dingtalk?.events ?? {}), ...notifications.dingtalk.events }
-              : prev.dingtalk?.events,
-          };
-        }
-        if (notifications.feishu) {
-          next.feishu = {
-            ...(prev.feishu ?? {}),
-            ...notifications.feishu,
-            events: notifications.feishu.events
-              ? { ...(prev.feishu?.events ?? {}), ...notifications.feishu.events }
-              : prev.feishu?.events,
-          };
-        }
-        if (notificationScope === "codex") config.codexNotifications = next;
+        if (codex) config.codexNotifications = next;
         else config.notifications = next;
         writeConfig(config);
-        if (notificationScope !== "codex" && next.feishu?.delivery === "app" && next.feishu.enabled && !prev.feishu?.enabled) {
+        if (!codex) for (const platform of platforms) {
+          if (notifications[platform]?.delivery === "webhook" || notifications[platform]?.enabled === false) {
+            cancelNotificationPairing(platform);
+          }
+        }
+        if (!codex && platforms.some(p => next[p]?.delivery === "app" && next[p]?.enabled && !prev[p]?.enabled)) {
           startFeishuRemoteBridge();
         }
         res.json({ ok: true, notifications: next });
@@ -1005,11 +1038,17 @@ export const setupApiRoutes = (app: Express) => {
 
       case "updateRemoteBridge": {
         const { remoteBridge } = req.body as { remoteBridge: Config["remoteBridge"] };
+        const invalid = validateRemoteBridge(remoteBridge);
+        if (!remoteBridge || invalid || remoteBridge.wechat !== undefined) {
+          res.status(400).json({ error: invalid ?? "Use the local WeChat settings for account changes" });
+          return;
+        }
         const prev = config.remoteBridge ?? {};
         const next = {
           ...prev,
           ...(remoteBridge ?? {}),
           authToken: remoteBridge?.authToken || prev.authToken,
+          wechat: prev.wechat,
           web: {
             ...(prev.web ?? {}),
             ...(remoteBridge?.web ?? {}),
@@ -1022,7 +1061,8 @@ export const setupApiRoutes = (app: Express) => {
                   ...remoteBridge.feishu.bots
                     .filter(bot => !prev.feishu?.bots?.some(b => b.notificationOnly && b.id === bot.id))
                     .map(bot => {
-                      const previous = prev.feishu?.bots?.find(b => b.id === bot.id && b.appId === bot.appId);
+                      const previous = prev.feishu?.bots?.find(b => b.id === bot.id && b.appId === bot.appId &&
+                        (b.platform ?? "feishu") === (bot.platform ?? "feishu"));
                       return { ...bot, localResume: previous?.localResume };
                     }),
                   ...(prev.feishu?.bots ?? []).filter(bot => bot.notificationOnly),
@@ -1035,9 +1075,11 @@ export const setupApiRoutes = (app: Express) => {
           },
           allowedCwds: remoteBridge?.allowedCwds ?? prev.allowedCwds ?? [],
         };
-        if (!localDashboard(req)) {res.status(403).json({error:"请通过本机 Dashboard 配置远程桥"});return;}
-        const error=validateRemoteBridge(next);
-        if(error) {res.status(400).json({error});return;}
+        const error = validateRemoteBridge(next);
+        if (error) {
+          res.status(400).json({ error });
+          return;
+        }
         config.remoteBridge = next;
         writeConfig(config);
         restartFeishuRemoteBridge();
@@ -1087,7 +1129,7 @@ export const setupApiRoutes = (app: Express) => {
         const { botId } = req.body as { botId?: string };
         const target = findRemoteFeishuSkillTarget(config, botId);
         if (!target) {
-          res.status(400).json({ error: "Feishu bot not found" });
+          res.status(400).json({ error: "Bot not found" });
           return;
         }
         if (!target.cwd) {
@@ -1114,7 +1156,7 @@ export const setupApiRoutes = (app: Express) => {
         const { botId } = req.body as { botId?: string };
         const target = findRemoteFeishuSkillTarget(config, botId);
         if (!target) {
-          res.status(400).json({ error: "Feishu bot not found" });
+          res.status(400).json({ error: "Bot not found" });
           return;
         }
         if (!target.cwd) {

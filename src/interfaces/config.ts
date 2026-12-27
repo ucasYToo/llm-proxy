@@ -102,6 +102,7 @@ export interface NotificationSettings {
   macos?: MacosNotifyConfig;
   dingtalk?: DingTalkConfig;
   feishu?: FeishuConfig;
+  lark?: FeishuConfig;
 
   /** @deprecated 老版本扁平字段，仅做兼容读取；startup migration 会迁移到 macos.events 然后被删除 */
   stop?: boolean;
@@ -136,6 +137,7 @@ export interface RemoteBridgeFeishuProgressCardConfig {
 }
 
 export interface RemoteBridgeFeishuBotConfig {
+  platform?: "feishu" | "lark";
   handler?: "bridge" | "superagent";
   notificationOnly?: boolean;
   localResume?: { enabled: boolean; recipientOpenId: string; defaultBot?: boolean; projects?: string[] };
@@ -153,6 +155,7 @@ export interface RemoteBridgeFeishuBotConfig {
 }
 
 export interface RemoteBridgeFeishuConfig {
+  platform?: "feishu" | "lark";
   enabled?: boolean;
   /** @deprecated 旧版单机器人字段；会迁移到 bots[0]。 */
   appId?: string;
@@ -169,7 +172,18 @@ export interface RemoteBridgeFeishuConfig {
   bots?: RemoteBridgeFeishuBotConfig[];
 }
 
+export interface WechatAccountConfig {
+  accountId: string;
+  ownerId: string;
+  name?: string;
+  enabled: boolean;
+  remote: boolean;
+  notifications: boolean;
+  defaultCwd?: string;
+}
+
 export interface RemoteBridgeConfig {
+  wechat?: { accounts?: WechatAccountConfig[] };
   enabled?: boolean;
   /** web / channel / 飞书内部转发共享的本地访问 token。 */
   authToken?: string;

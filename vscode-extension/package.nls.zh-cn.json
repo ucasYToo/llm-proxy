@@ -1,0 +1,15 @@
+{
+  "description": "通过本机代理生成 Git 提交信息，查看会话事件流。",
+  "sessions": "会话事件流",
+  "welcome": "会话事件流与分析。\n\n此视图正在开发中。",
+  "claude-proxy.generateCommitMessage": "生成提交信息",
+  "claude-proxy.runTerminalScript": "运行终端脚本",
+  "claude-proxy.proxyPort.description": "本地代理服务端口",
+  "claude-proxy.proxyHost.description": "本地代理主机地址",
+  "claude-proxy.channelId.description": "向模型发送请求的代理通道 ID",
+  "claude-proxy.commitMessage.language.description": "生成提交信息使用的语言",
+  "claude-proxy.commitMessage.conventionalCommits.description": "使用约定式提交格式（feat/fix/refactor/…）",
+  "claude-proxy.commitMessage.maxDiffLines.description": "发送的最大 diff 行数，超出后截断",
+  "claude-proxy.commitMessage.customPrompt.description": "自定义系统提示词。留空使用内置模板。",
+  "claude-proxy.terminalScript.description": "点击编辑器标题栏按钮时运行的命令"
+}

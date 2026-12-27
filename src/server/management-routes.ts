@@ -21,7 +21,7 @@ export function setupManagementRoutes(app: Express) {
   app.get("/api/query", async (req, res, next) => {
     try {
       switch (req.query.type) {
-        case "feishu-notification": res.json(notificationBotsStatus());return;
+        case "feishu-notification": res.json(notificationBotsStatus(req.query.platform === "lark" ? "lark" : "feishu"));return;
         case "update-status":
           res.json(await updateStatus());
           return;

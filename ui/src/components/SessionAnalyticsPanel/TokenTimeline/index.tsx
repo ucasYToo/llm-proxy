@@ -1,3 +1,4 @@
+import { locale, t as uiText } from "../../../i18n";
 import { useMemo } from "react";
 import type { TokenTimeSeriesPoint } from "../../../lib/api";
 
@@ -61,7 +62,7 @@ export default function TokenTimeline({ data }: Props) {
           fontStyle: "italic",
         }}
       >
-        暂无数据
+        {uiText("暂无数据")}
       </div>
     );
   }
@@ -245,7 +246,7 @@ export default function TokenTimeline({ data }: Props) {
 
 function formatAxisTime(ts: number): string {
   const d = new Date(ts);
-  return d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
 }
 
 function formatTokenCount(n: number): string {

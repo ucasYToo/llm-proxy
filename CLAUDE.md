@@ -2,6 +2,14 @@
 
 Guidance for Claude Code when working in this repository.
 
+## Messaging channels and localization
+
+- Only local dashboard requests may manage or test messaging channels. Redact credentials on nonlocal configuration reads. Preserve native confirmation dialogs in the macOS panel.
+- Keep the platform selector, bot list and account actions in Messaging Channels. The browser preference is `claude-proxy.locale`. Use `ui/src/i18n` for interface text, format arguments for user data and `src/lib/locale.ts` for service messages. Keep README.md and README.en.md aligned.
+- Feishu and Lark share `remoteBridge.feishu.bots[]`. Missing platform means Feishu. Use the platform’s SDK domain and a private token cache per bot. Preserve legacy Feishu source IDs. Use `sourceBotId` for Lark runtime delivery, the config ID for dashboard operations and platform-specific pairing and webhook switches for each scope.
+- WeChat is a private iLink adapter for the QR owner only. Require local dashboard authorization for account changes. Keep credentials, context and cursor out of logs, the generic configuration API and exports. Check the original binding, account, session, permitted cwd and single-use quote on each turn. Remote chat and resume use CLI delivery. Keep Codex separate.
+- Test with isolated HOME, CLAUDE_CONFIG_DIR and CODEX_HOME. Use fixtures for iLink and SDK transports. Never start a live login or send real messages in automated tests.
+
 ## Project Overview
 
 `llm-proxy-view` provides the `claude-proxy` CLI:
@@ -153,7 +161,7 @@ Channel/internal Remote endpoints require `remoteBridge.authToken` through one o
 
 Same-origin dashboard calls may use the local server origin check for Web send/permission actions, but the token must not be returned in the public config payload. Do not add cross-origin remote write paths.
 
-Config export/import is intentionally credential-safe: exports clear target auth values, credential-like headers, notification webhook credentials, `remoteBridge.authToken`, and Feishu bot secrets. Imports must pass structural/reference validation and preserve current local credentials only when both target ID/URL or bot ID/appId match. Keep the CLI and Dashboard on the same helpers in `src/config/store.ts`.
+Config export/import is intentionally credential-safe: exports clear target auth values, credential-like headers, notification webhook credentials, `remoteBridge.authToken`, and Feishu bot secrets. Imports must pass structural/reference validation and preserve current local credentials only when both target ID/URL or bot ID/platform/appId match. Keep the CLI and Dashboard on the same helpers in `src/config/store.ts`.
 
 Feishu file upload uses `/api/remote/feishu/send-file` and requires `remoteBridge.authToken`. The CLI fallback child process receives the remote context in environment variables so the installed skill helper can call this API without exposing the token in argv or dashboard config.
 

@@ -1,3 +1,4 @@
+import { t as uiText } from "../lib/messages";
 import { Command } from "commander";
 import { rawBodiesCommand } from "./commands/raw-bodies";
 import { startCommand } from "./commands/start";
@@ -11,8 +12,8 @@ import pkg from "../../package.json";
 const program = new Command();
 
 program
-  .name("claude-llm-proxy")
-  .description("LLM Proxy CLI - 代理转发和日志管理工具")
+  .name("claude-proxy")
+  .description(uiText("LLM Proxy CLI - 代理转发和日志管理工具"))
   .version(pkg.version, "-v, --version");
 
 rawBodiesCommand(program);

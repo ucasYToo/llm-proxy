@@ -1,4 +1,5 @@
 /** 文本截断 */
+import { locale, formatText } from "../i18n";
 export const truncateText = (text: string, maxLength: number): string => {
   if (text.length <= maxLength) return text;
   return text.slice(0, maxLength) + "...";
@@ -11,7 +12,7 @@ export const formatTime = (timestamp: string | number): string => {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
   const dateDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const timeStr = date.toLocaleTimeString("zh-CN", {
+  const timeStr = date.toLocaleTimeString(locale, {
     hour12: false,
     hour: "2-digit",
     minute: "2-digit",
@@ -20,7 +21,7 @@ export const formatTime = (timestamp: string | number): string => {
   if (dateDay.getTime() === today.getTime()) {
     return timeStr;
   } else if (dateDay.getTime() === yesterday.getTime()) {
-    return `昨天 ${timeStr}`;
+    return formatText("昨天 {0}", timeStr);
   } else {
     return `${date.getMonth() + 1}/${date.getDate()} ${timeStr}`;
   }

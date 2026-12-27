@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 
-export const FEISHU_REMOTE_SKILL_VERSION = "1.0.0";
+export const FEISHU_REMOTE_SKILL_VERSION = "1.1.0";
 export const FEISHU_REMOTE_SKILL_NAME = "feishu-remote";
 export const FEISHU_REMOTE_SKILL_REL_DIR = path.join(
   ".claude",
@@ -68,18 +68,18 @@ const removeDirIfEmpty = (dir: string): void => {
 
 const buildSkillMarkdown = (): string => `---
 name: feishu-remote
-description: Send local files back to the current Feishu remote conversation when running through claude-proxy Remote Bridge.
+description: Send local files back to the current Feishu or Lark conversation through claude-proxy Remote Bridge.
 ---
 
 <!-- ${VERSION_MARKER}: ${FEISHU_REMOTE_SKILL_VERSION} -->
 
-# Feishu Remote Bridge
+# Feishu and Lark Remote Bridge
 
-Use this skill only when the current task is running in a claude-proxy Feishu remote conversation. The runtime exposes remote context through environment variables such as \`CLAUDE_PROXY_REMOTE_THREAD_ID\`, \`CLAUDE_PROXY_REMOTE_BASE_URL\`, and \`CLAUDE_PROXY_REMOTE_TOKEN\`.
+Use this skill only in a Feishu or Lark conversation running through claude-proxy. Both platforms use the same helper. The proxy selects the original bot and chat from the current thread. Keep the provided \`CLAUDE_PROXY_REMOTE_THREAD_ID\`, \`CLAUDE_PROXY_REMOTE_BASE_URL\`, and \`CLAUDE_PROXY_REMOTE_TOKEN\` unchanged.
 
-## Send Files To Feishu
+## Send files
 
-When the user asks to send, upload, return, or attach a file to Feishu:
+When the user asks to send, upload, return, or attach a file in this chat:
 
 1. Create or update the requested file in the current project directory.
 2. Run the helper from the project root:
@@ -93,7 +93,7 @@ Rules:
 - Use a relative path when possible. The proxy only accepts files inside the current remote project directory.
 - Do not paste large file contents into chat unless the user explicitly asks for the contents.
 - Never print or expose \`CLAUDE_PROXY_REMOTE_TOKEN\`.
-- If the helper reports missing remote context, explain that file upload is available only inside Feishu remote conversations.
+- If the helper reports missing remote context, explain that this helper requires a Feishu or Lark remote conversation.
 - After a successful upload, briefly tell the user which file was sent.
 `;
 
@@ -123,7 +123,7 @@ const baseUrl =
   (port ? \`http://127.0.0.1:\${port}\` : "");
 
 if (!threadId || !token || !baseUrl) {
-  fail("missing claude-proxy Feishu remote context");
+  fail("missing claude-proxy Feishu or Lark remote context");
 }
 
 const url = new URL("/api/remote/feishu/send-file", baseUrl);
@@ -136,6 +136,7 @@ const body = JSON.stringify({
 const run = async () => {
   const res = await fetch(url, {
     method: "POST",
+    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       "X-Remote-Bridge-Token": token,
@@ -144,7 +145,7 @@ const run = async () => {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.ok === false) {
-    fail(data.error || \`Feishu upload failed: HTTP \${res.status}\`);
+    fail(data.error || \`File upload failed: HTTP \${res.status}\`);
   }
   console.log(
     JSON.stringify({

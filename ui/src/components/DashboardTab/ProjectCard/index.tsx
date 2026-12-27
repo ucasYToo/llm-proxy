@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../i18n";
 import type { SessionSummary, TimelineEntry } from "../../../lib/api";
 import type { SelectedDetail } from "../types";
 import { HookRow, LogRow } from "../EventStream";
@@ -37,7 +38,7 @@ const ProjectCard = ({
         >
           <span>{folder}</span>
           <span className={styles.eventStreamCount}>
-            {sessions.length} session · {events.length} 条
+            {sessions.length} session · {events.length} {uiText("条")}
           </span>
         </button>
         {cwd && onNewRemoteThread && (
@@ -45,17 +46,17 @@ const ProjectCard = ({
             type="button"
             className={styles.projectRemoteAction}
             onClick={onNewRemoteThread}
-            title="在这个项目中新建远程 Claude Code 对话"
-            aria-label="新建远程对话"
+            title={uiText("在这个项目中新建远程 Claude Code 对话")}
+            aria-label={uiText("新建远程对话")}
           >
             <span aria-hidden="true">+</span>
-            <span>远程</span>
+            <span>{uiText("远程")}</span>
           </button>
         )}
       </div>
 
       {recentEvents.length === 0 ? (
-        <div className={styles.emptyHint}>暂无事件</div>
+        <div className={styles.emptyHint}>{uiText("暂无事件")}</div>
       ) : (
         <ul className={styles.eventList}>
           {recentEvents.map((item) => {

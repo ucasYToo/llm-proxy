@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../i18n";
 import type { BudgetStatus } from "../types";
 import styles from "./index.module.css";
 
@@ -23,20 +24,20 @@ const BudgetCard = ({ budget }: Props) => {
 
   return (
     <div className={styles.card}>
-      <h3 className={styles.title}>预算概览</h3>
+      <h3 className={styles.title}>{uiText("预算概览")}</h3>
 
       {!hasBudget ? (
         <div className={styles.noBudget}>
           <span className={styles.noBudgetIcon}>○</span>
-          未设置预算
-          <span className={styles.noBudgetHint}>配置预算后可在此查看用量</span>
+          {uiText("未设置预算")}
+          <span className={styles.noBudgetHint}>{uiText("配置预算后可在此查看用量")}</span>
         </div>
       ) : (
         <div className={styles.bars}>
           {hasDailyLimit && (
             <div className={styles.row}>
               <div className={styles.rowHeader}>
-                <span className={styles.rowLabel}>今日</span>
+                <span className={styles.rowLabel}>{uiText("今日")}</span>
                 <span className={styles.rowAmount}>
                   ${budget.dailyUsed.toFixed(2)} / ${budget.dailyLimit!.toFixed(2)}
                 </span>
@@ -57,7 +58,7 @@ const BudgetCard = ({ budget }: Props) => {
           {hasMonthlyLimit && (
             <div className={styles.row}>
               <div className={styles.rowHeader}>
-                <span className={styles.rowLabel}>本月</span>
+                <span className={styles.rowLabel}>{uiText("本月")}</span>
                 <span className={styles.rowAmount}>
                   ${budget.monthlyUsed.toFixed(2)} / ${budget.monthlyLimit!.toFixed(2)}
                 </span>

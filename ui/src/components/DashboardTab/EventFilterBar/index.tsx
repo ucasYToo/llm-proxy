@@ -1,3 +1,4 @@
+import { t as uiText, formatText } from "../../../i18n";
 import { useRef, useState } from "react";
 import type { EventTypeFilter, FilterPreset } from "../types";
 import { ALL_EVENT_TYPES, EVENT_TYPE_LABELS } from "../types";
@@ -67,7 +68,7 @@ const CompactSearch = ({ search, onSearchChange }: { search: string; onSearchCha
       <button
         type="button"
         className={`${styles.filterChip} ${styles.filterChipIcon}`}
-        title="搜索"
+        title={uiText("搜索")}
         onClick={() => { setExpanded(true); requestAnimationFrame(() => inputRef.current?.focus()); }}
       >
         <SearchIcon />
@@ -80,7 +81,7 @@ const CompactSearch = ({ search, onSearchChange }: { search: string; onSearchCha
       ref={inputRef}
       type="text"
       className={`${styles.filterSearch} ${styles.filterSearchCompact}`}
-      placeholder="搜索…"
+      placeholder={uiText("搜索…")}
       value={search}
       autoFocus={expanded}
       onChange={(e) => onSearchChange(e.target.value)}
@@ -90,9 +91,9 @@ const CompactSearch = ({ search, onSearchChange }: { search: string; onSearchCha
 };
 
 const AGENT_ROLE_OPTIONS: { value: AgentRoleFilter; label: string }[] = [
-  { value: "all", label: "全部" },
-  { value: "main", label: "主Agent" },
-  { value: "subagent", label: "子Agent" },
+  { value: "all", label: uiText("全部") },
+  { value: "main", label: uiText("主Agent") },
+  { value: "subagent", label: uiText("子Agent") },
 ];
 
 const EventFilterBar = ({
@@ -116,16 +117,16 @@ const EventFilterBar = ({
           type="button"
           className={`${styles.presetBtn}${preset === "compact" ? ` ${styles.presetBtnActive}` : ""}`}
           onClick={() => onSetPreset("compact")}
-          title="只看关键事件：任务完成、子代理完成、通知、API 日志"
+          title={uiText("只看关键事件：任务完成、子代理完成、通知、API 日志")}
         >
-          精简
+          {uiText("精简")}
         </button>
         <button
           type="button"
           className={`${styles.presetBtn}${preset === "all" ? ` ${styles.presetBtnActive}` : ""}`}
           onClick={() => onSetPreset("all")}
         >
-          {preset === "all" && enabledTypes.size === ALL_EVENT_TYPES.length ? "全部" : "全部"}
+          {preset === "all" && enabledTypes.size === ALL_EVENT_TYPES.length ? uiText("全部") : uiText("全部")}
         </button>
       </div>
       <div className={styles.filterChips}>
@@ -147,7 +148,7 @@ const EventFilterBar = ({
         <input
           type="text"
           className={styles.filterSearch}
-          placeholder="搜索…"
+          placeholder={uiText("搜索…")}
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
         />
@@ -174,7 +175,7 @@ const EventFilterBar = ({
                 type="button"
                 className={`${styles.presetBtn} ${styles.agentIdBtn}${selectedAgentId === opt.agentId ? ` ${styles.presetBtnActive}` : ""}`}
                 onClick={() => onSelectAgent(selectedAgentId === opt.agentId ? null : opt.agentId)}
-                title={`${opt.agentType} (${opt.agentId.slice(0, 8)}…) · ${opt.count} 次请求`}
+                title={formatText("{0} ({1}…) · {2} 次请求", opt.agentType, opt.agentId.slice(0, 8), opt.count)}
               >
                 {opt.agentType}
               </button>

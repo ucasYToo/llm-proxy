@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.2.0 (2026-12-27)
+
+- Claude Code、Codex 和状态栏面板新增「消息渠道」，按平台查看连接状态、通知与远程机器人设置。窄屏使用渠道选择器。
+- Lark 国际版支持独立群 Webhook、应用私聊续接、Remote Bridge、进度卡片、原应用文件回传与 SuperAgent。保留旧飞书配置和历史会话，Codex Webhook 独立。
+- 个人微信 iLink 支持本机扫码绑定、本人私聊、完成通知引用续接和可选的 CLI 远程对话。增加账号隔离、断线重连、消息去重和单次引用校验。
+- 控制台可在简体中文和英文间切换。CLI、服务通知、macOS 菜单和 VS Code 扩展补充本地化，增加 [English setup guide](README.en.md)。
+- 非本机配置查询隐藏凭据。请通过本机控制台配置和测试渠道。macOS 状态栏面板支持确认删除机器人、断开微信和放弃未保存的修改。
+- **联调范围**　Lark 和微信均使用模拟传输验证，尚未用真实账号联调。微信仅支持扫码本人私聊文本，不支持群聊、文件和交互卡片。
+
+### English
+
+- Messaging Channels brings notifications, bot settings and connection status together in the Claude Code and Codex dashboards and the macOS panel.
+- Lark supports webhooks, replyable direct messages, remote tasks, progress cards, file return and SuperAgent. Existing Feishu configurations remain compatible. Codex webhooks stay separate.
+- Personal WeChat via iLink supports QR pairing, completion alerts, one-time quoted replies and optional CLI chat. Account state and reply context stay isolated.
+- Switch between English and Simplified Chinese in the dashboard. CLI, service notifications, the macOS menu and VS Code commands also support both languages.
+- Remote configuration reads hide credentials. Manage channels and send tests locally. The macOS panel now handles confirmation dialogs.
+- **Verification limits**　Lark and WeChat were tested with simulated transports. Neither has been validated with live accounts. WeChat supports private text from the QR owner only. Group chats, file transfers and interactive cards are unsupported.
+
 ## 3.1.0 (2026-12-26)
 
 - Claude Code 和 Codex 看板新增「查找会话」。按 ⌘K 或 Ctrl+K，用标题、路径或 ID 在当前看板定位会话，回车直接打开时间轴。Claude Code 还支持按项目备注查找。

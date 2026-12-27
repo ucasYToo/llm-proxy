@@ -1,3 +1,4 @@
+import { tr } from "../lib/locale";
 import path from "path";
 import type { RemoteMessage, RemoteThread } from "../storage/remote";
 
@@ -135,8 +136,8 @@ export const createInitialProgressSnapshot = (input: {
     project: input.thread.cwd ? path.basename(input.thread.cwd) : "unknown",
     prompt: truncate(input.message.text, 500),
     status: "queued",
-    phase: "已接收，等待执行",
-    events: ["已接收远程消息"],
+    phase: tr("已接收，等待执行", "Waiting to start"),
+    events: [tr("已接收远程消息", "Remote message received")],
     tools: [],
     answerPreview: "",
     finalText: "",
@@ -150,7 +151,7 @@ export const createInitialProgressSnapshot = (input: {
 
 export const markProgressRunning = (
   snapshot: RemoteProgressSnapshot,
-  phase = "Claude 正在处理",
+  phase = tr("Claude 正在处理", "Claude is working"),
 ): RemoteProgressSnapshot => {
   const next = { ...snapshot };
   next.status = "running";
@@ -167,11 +168,11 @@ export const markProgressFailed = (
 ): RemoteProgressSnapshot => {
   const next = { ...snapshot };
   next.status = "failed";
-  next.phase = "执行失败";
+  next.phase = tr("执行失败", "Task failed");
   next.error = truncate(error, 1000);
   next.updatedAt = nowIso();
   next.elapsedMs = Date.parse(next.updatedAt) - Date.parse(next.startedAt);
-  pushEvent(next, "执行失败");
+  pushEvent(next, tr("执行失败", "Task failed"));
   return next;
 };
 
@@ -181,13 +182,13 @@ export const markProgressDone = (
 ): RemoteProgressSnapshot => {
   const next = { ...snapshot, events: [...snapshot.events], tools: [...snapshot.tools] };
   next.status = "done";
-  next.phase = "已完成";
+  next.phase = tr("已完成", "Done");
   next.finalText = text;
   next.answerPreview = truncate(text || next.answerPreview, MAX_PREVIEW_CHARS);
   next.error = null;
   next.updatedAt = nowIso();
   next.elapsedMs = Date.parse(next.updatedAt) - Date.parse(next.startedAt);
-  pushEvent(next, "生成完成");
+  pushEvent(next, tr("生成完成", "Reply complete"));
   return next;
 };
 
@@ -205,7 +206,7 @@ export const reduceClaudeStreamEvent = (
     const result = stringAt(event, "result") ?? "";
     const isError = event.is_error === true || stringAt(event, "subtype") === "error";
     if (isError) {
-      return markProgressFailed(next, extractError(event) ?? "Claude 执行失败");
+      return markProgressFailed(next, extractError(event) ?? tr("Claude 执行失败", "Claude failed"));
     }
     return markProgressDone(next, result);
   }
@@ -214,7 +215,7 @@ export const reduceClaudeStreamEvent = (
     const text = extractText(event);
     if (text) {
       next.status = "running";
-      next.phase = "正在生成回复";
+      next.phase = tr("正在生成回复", "Generating reply");
       const current = next.answerPreview;
       next.answerPreview = truncate(
         text.startsWith(current) || text.length >= current.length
@@ -222,7 +223,7 @@ export const reduceClaudeStreamEvent = (
           : `${current}${text}`,
         MAX_PREVIEW_CHARS,
       );
-      pushEvent(next, "正在生成回复");
+      pushEvent(next, tr("正在生成回复", "Generating reply"));
     }
   }
 
@@ -230,8 +231,8 @@ export const reduceClaudeStreamEvent = (
   for (const tool of tools) {
     if (tool && !tool.includes("remote_reply")) {
       next.tools = pushUnique(next.tools, tool, MAX_TOOLS);
-      pushEvent(next, `调用工具 ${tool}`);
-      next.phase = `调用工具 ${tool}`;
+      pushEvent(next, tr("调用工具 ", "Using ") + tool);
+      next.phase = tr("调用工具 ", "Using ") + tool;
       next.status = "running";
     }
   }
@@ -243,7 +244,7 @@ export const reduceClaudeStreamEvent = (
   }
 
   if (type.includes("error") || event.is_error === true) {
-    return markProgressFailed(next, extractError(event) ?? "Claude 执行失败");
+    return markProgressFailed(next, extractError(event) ?? tr("Claude 执行失败", "Claude failed"));
   }
 
   return next;

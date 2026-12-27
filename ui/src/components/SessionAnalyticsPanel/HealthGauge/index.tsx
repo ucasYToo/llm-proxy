@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../i18n";
 import type { HealthMetrics } from "../../../lib/api";
 
 interface Props {
@@ -32,29 +33,29 @@ export default function HealthGauge({ metrics }: Props) {
           fontSize: 13,
         }}
       >
-        请求数不足（需 ≥ 5 次）
+        {uiText("请求数不足（需 ≥ 5 次）")}
       </div>
     );
   }
 
   const items: { label: string; value: string; color: string }[] = [
     {
-      label: "成功率",
+      label: uiText("成功率"),
       value: formatPct(metrics.successRate),
       color: metricColor(metrics.successRate),
     },
     {
-      label: "错误率",
+      label: uiText("错误率"),
       value: formatPct(metrics.errorRate),
       color: metricColor(metrics.errorRate, true),
     },
     {
-      label: "缓存命中率",
+      label: uiText("缓存命中率"),
       value: metrics.cacheEfficiency !== null ? formatPct(metrics.cacheEfficiency) : "—",
       color: metrics.cacheEfficiency !== null ? metricColor(metrics.cacheEfficiency) : "var(--text-muted, #a09a93)",
     },
     {
-      label: "首包延迟",
+      label: uiText("首包延迟"),
       value: metrics.avgFirstChunkMs !== null ? formatMs(metrics.avgFirstChunkMs) : "—",
       color: metrics.avgFirstChunkMs !== null
         ? metrics.avgFirstChunkMs <= 2000
@@ -65,7 +66,7 @@ export default function HealthGauge({ metrics }: Props) {
         : "var(--text-muted, #a09a93)",
     },
     {
-      label: "工具成功率",
+      label: uiText("工具成功率"),
       value: metrics.toolSuccessRate !== null ? formatPct(metrics.toolSuccessRate) : "—",
       color: metrics.toolSuccessRate !== null ? metricColor(metrics.toolSuccessRate) : "var(--text-muted, #a09a93)",
     },

@@ -1,9 +1,12 @@
 import fs from "fs";
 import path from "path";
-import { randomBytes, createHash } from "crypto";
+import { randomBytes } from "crypto";
+import { localNoticeBody, localNoticeTurn } from "../local-notice";
 import { getDb } from "../../storage/db";
+import { supersedeLocalNotices } from "../../storage/remote";
 import { claudeConfigDir } from "../../lib/local-settings";
 import { readAiTitle } from "../../lib/transcript";
+import { tr } from "../../lib/locale";
 import { assertAllowedCwd } from "../service";
 import type { RemoteBridgeFeishuBotConfig } from "../../interfaces/config";
 
@@ -111,9 +114,18 @@ export function activateNotice(notice: Notice, refs: string[]) {
     db.prepare(
       "UPDATE feishu_resume_notices SET status='pending',card=NULL WHERE id=? AND status='sending'",
     ).run(notice.id);
-    db.prepare(
-      "UPDATE feishu_resume_notices SET status='superseded' WHERE session=? AND status='pending' AND rowid < (SELECT MAX(rowid) FROM feishu_resume_notices WHERE session=? AND status IN ('pending','consumed','running','queued'))",
-    ).run(notice.session, notice.session);
+    // One Stop may reach both platforms. Only a newer turn or a claim on one
+    // of its copies should invalidate a pending reply, even after a late retry.
+    db.prepare(`
+      UPDATE feishu_resume_notices AS current SET status='superseded'
+      WHERE session=? AND status='pending' AND EXISTS (
+        SELECT 1 FROM feishu_resume_notices AS other
+        WHERE other.session=current.session AND (
+          (other.turn<>current.turn AND other.rowid>current.rowid AND other.status='pending') OR
+          (other.status IN ('consumed','running','queued') AND
+            (other.turn=current.turn OR other.rowid>current.rowid))
+        )
+      )`).run(notice.session);
   })();
 }
 type Deliver = (notice: Notice, text: string) => Promise<string | null>;
@@ -139,7 +151,10 @@ export async function retryNotices(bots: ResumeBot[], deliver: Deliver) {
     )
     .all(Date.now()) as (Notice & { card: string; created: number })[];
   for (const n of rows) {
-    const bot = botForCwd(bots, n.cwd);
+    const original = bots.find((candidate) => candidate.id === n.bot);
+    const bot = original && botForCwd(
+      bots.filter((b) => (b.platform ?? "feishu") === (original.platform ?? "feishu")), n.cwd,
+    );
     if (
       !bot ||
       !authorizedNotice(n, bot, n.sender, n.chat) ||
@@ -205,25 +220,16 @@ export async function localStop(
     return;
   const stat = fs.statSync(transcript);
   if (!stat.isFile()) return;
-  const body =
-    payload.hook_event_name === "StopFailure"
-      ? "本轮执行失败"
-      : typeof payload.last_assistant_message === "string"
-        ? payload.last_assistant_message.trim().slice(0, 1800)
-        : "";
-  const turn =
-    typeof payload.turn_id === "string"
-      ? payload.turn_id
-      : createHash("sha256")
-          .update(JSON.stringify([stat.size, body]))
-          .digest("hex");
+  const body = localNoticeBody(payload);
+  const turn = localNoticeTurn(payload, stat.size);
   const n = newNotice(bot, chat, session, cwd, turn);
   if (n.status !== "sending") return;
   const title = readAiTitle(transcript) || path.basename(cwd);
   const text = [
     "Claude · " + title.slice(0, 80),
     body,
-    "要继续这个会话，在这条消息上点「回复」并输入下一步指令。",
+    tr("要继续这个会话，在这条消息上点「回复」并输入下一步指令。",
+      "Reply to this message with your next instruction to continue the session."),
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -310,13 +316,14 @@ export function claimNotice(n: Notice, inboundId: string, prompt: string) {
       } catch {
         return "expired";
       }
-      return db
+      const claimed = db
         .prepare(
           "UPDATE feishu_resume_notices SET status='queued',inboundId=?,prompt=? WHERE id=? AND status='pending'",
         )
-        .run(inboundId, prompt, n.id).changes === 1
-        ? "queued"
-        : "expired";
+        .run(inboundId, prompt, n.id);
+      if (!claimed.changes) return "expired";
+      supersedeLocalNotices(n.session, n.turn);
+      return "queued";
     })
     .immediate();
 }

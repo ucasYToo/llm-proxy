@@ -1,3 +1,4 @@
+import { t as uiText } from "../../i18n";
 import { useEffect, useRef, useState } from "react";
 
 export function LogIdButton({ id }: { id: string }) {
@@ -10,7 +11,7 @@ export function LogIdButton({ id }: { id: string }) {
     try {
       await navigator.clipboard.writeText(id);
       if (!label.current) return;
-      setFeedback("已复制");
+      setFeedback(uiText("已复制"));
       timer.current = setTimeout(() => setFeedback(""), 1500);
     } catch {
       if (!label.current) return;
@@ -19,7 +20,7 @@ export function LogIdButton({ id }: { id: string }) {
       const selection = window.getSelection();
       selection?.removeAllRanges();
       selection?.addRange(range);
-      setFeedback("请手动复制");
+      setFeedback(uiText("请手动复制"));
     }
   };
   return (
@@ -27,7 +28,7 @@ export function LogIdButton({ id }: { id: string }) {
       type="button"
       className="btnGhost btnSm"
       title={id}
-      aria-label={"复制日志 ID " + id}
+      aria-label={uiText("复制日志 ID ") + id}
       style={{
         minWidth: 0,
         overflow: "hidden",

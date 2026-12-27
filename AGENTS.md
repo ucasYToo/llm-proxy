@@ -8,7 +8,15 @@ This file applies to the whole repository.
 
 ## Project
 
-`llm-proxy-view` ships the `claude-proxy` CLI, a local proxy and dashboard for Claude Code, plus a physically separate Codex hooks tab with opt-in local Rollout Trace inspection. The 2.0 line adds Web/Feishu remote conversation support, Feishu progress cards, and an experimental MCP channel binary.
+`llm-proxy-view` ships the `claude-proxy` CLI, a local proxy and dashboard for Claude Code, plus a physically separate Codex hooks tab with opt-in local Rollout Trace inspection. Remote conversations support Web, Feishu, Lark and WeChat. The package also ships an experimental MCP channel binary.
+
+## Messaging channels and localization
+
+- Only local dashboard requests may manage or test messaging channels. Redact credentials on nonlocal configuration reads. Preserve native confirmation dialogs in the macOS panel.
+- Keep the platform selector, bot list and account actions in Messaging Channels. The browser preference is `claude-proxy.locale`. Use `ui/src/i18n` for interface text, format arguments for user data and `src/lib/locale.ts` for service messages. Keep README.md and README.en.md aligned.
+- Feishu and Lark share `remoteBridge.feishu.bots[]`. Missing platform means Feishu. Use the platform’s SDK domain and a private token cache per bot. Preserve legacy Feishu source IDs. Use `sourceBotId` for Lark runtime delivery, the config ID for dashboard operations and platform-specific pairing and webhook switches for each scope.
+- WeChat is a private iLink adapter for the QR owner only. Require local dashboard authorization for account changes. Keep credentials, context and cursor out of logs, the generic configuration API and exports. Check the original binding, account, session, permitted cwd and single-use quote on each turn. Remote chat and resume use CLI delivery. Keep Codex separate.
+- Test with isolated HOME, CLAUDE_CONFIG_DIR and CODEX_HOME. Use fixtures for iLink and SDK transports. Never start a live login or send real messages in automated tests.
 
 ## Commands
 
@@ -65,7 +73,7 @@ Runtime state:
 - Prefer existing helpers in `src/config`, `src/storage`, `src/remote`, and `src/server`.
 - Add Claude SQLite migrations only at the end of `MIGRATIONS` in `src/storage/db.ts`; append Codex-only migrations to `MIGRATIONS` in `src/storage/codex.ts` and keep the two databases separate.
 - Keep channel/internal remote write APIs protected by `remoteBridge.authToken`; same-origin dashboard exceptions must not expose the token.
-- Keep config exports credential-free and config imports structurally validated; round-trip imports may restore current local credentials only when target ID/URL or bot ID/appId both match.
+- Keep config exports credential-free and config imports structurally validated; round-trip imports may restore current local credentials only when target ID/URL or bot ID/platform/appId both match.
 - Keep cwd validation strict through Dashboard-discovered projects, `remoteBridge.allowedCwds`, and each Feishu bot's `defaultCwd`.
 - Do not expose Claude hidden thinking in UI, Feishu cards, logs, or docs.
 - Keep the Codex Dashboard, queries, SSE events, and `codex-logs.db` separate from Claude state. Rollout Trace SQLite rows contain only path/index metadata; payloads remain in Codex-owned files and are read on demand.

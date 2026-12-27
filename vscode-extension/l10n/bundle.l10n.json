@@ -1,0 +1,12 @@
+{
+  "Generating commit message...": "Generating commit message...",
+  "No workspace folder open.": "No workspace folder open.",
+  "Cannot connect to proxy. Is claude-llm-proxy running?": "Cannot connect to proxy. Is claude-llm-proxy running?",
+  "No changes detected. Stage some changes first.": "No changes detected. Stage some changes first.",
+  "Commit message copied to clipboard (Git API not available).": "Commit message copied to clipboard (Git API not available).",
+  "Unexpected response format: no text content block": "Unexpected response format: no text content block",
+  "No active target for channel “{0}”.": "No active target for channel “{0}”.",
+  "Could not generate a commit message · {0}": "Could not generate a commit message · {0}",
+  "Model request failed ({0}) · {1}": "Model request failed ({0}) · {1}",
+  "Proxy returned {0} · {1}": "Proxy returned {0} · {1}"
+}

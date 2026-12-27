@@ -1,3 +1,4 @@
+import { t as uiText } from "../../i18n";
 import type { HookEntry, LogEntry, SessionSummary } from "../../lib/api";
 
 export interface Props {
@@ -65,16 +66,16 @@ export const COMPACT_EVENT_TYPES: Set<EventTypeFilter> = new Set([
 ]);
 
 export const EVENT_TYPE_LABELS: Record<EventTypeFilter, string> = {
-  PreToolUse: "工具执行前",
-  PostToolUse: "工具执行后",
-  PostToolUseFailure: "工具执行失败",
-  StopFailure: "API 错误",
-  PermissionDenied: "权限拒绝",
-  Stop: "任务完成",
-  UserPromptSubmit: "用户输入",
-  SubagentStart: "子代理启动",
-  SubagentStop: "子代理完成",
-  Notification: "通知",
-  SessionEnd: "会话结束",
-  apiLog: "API 日志",
+  PreToolUse: uiText("工具执行前"),
+  PostToolUse: uiText("工具执行后"),
+  PostToolUseFailure: uiText("工具执行失败"),
+  StopFailure: uiText("API 错误"),
+  PermissionDenied: uiText("权限拒绝"),
+  Stop: uiText("任务完成"),
+  UserPromptSubmit: uiText("用户输入"),
+  SubagentStart: uiText("子代理启动"),
+  SubagentStop: uiText("子代理完成"),
+  Notification: uiText("通知"),
+  SessionEnd: uiText("会话结束"),
+  apiLog: uiText("API 日志"),
 };

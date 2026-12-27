@@ -1,3 +1,4 @@
+import { t as uiText } from "../../i18n";
 import { useRef, useState } from "react";
 import styles from "./index.module.css";
 
@@ -67,7 +68,7 @@ const CopyBtn = ({ value }: { value: unknown }) => {
     <button
       className={`${styles.copyBtn}${done ? ` ${styles.copyBtnDone}` : ""}`}
       onClick={handleCopy}
-      title="复制值"
+      title={uiText("复制值")}
     >
       {done ? "✓" : "copy"}
     </button>

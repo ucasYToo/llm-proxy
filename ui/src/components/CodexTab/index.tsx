@@ -1,3 +1,4 @@
+import { locale, t as uiText, formatText } from "../../i18n";
 import { NotificationControls } from "../DashboardTab/NotificationControls";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
@@ -26,9 +27,6 @@ import {
   stopCodexTraceCaptureApi,
 } from "../../lib/api";
 import { CodexLogo } from "../CodexLogo";
-import DingTalkPanel from "../DashboardTab/DingTalkPanel";
-import FeishuPanel from "../DashboardTab/FeishuPanel";
-import { useNotifications } from "../DashboardTab/useNotifications";
 import { HookDetailPanel } from "../HookDetailPanel";
 import { JsonViewer } from "../JsonViewer";
 import styles from "./index.module.css";
@@ -74,7 +72,7 @@ const basename = (value: string | null): string => {
 };
 
 const formatTime = (value: string): string =>
-  new Date(value).toLocaleTimeString([], {
+  new Date(value).toLocaleTimeString(locale, {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
@@ -176,11 +174,6 @@ export default function CodexTab({ config, onRefresh }: Props) {
   const baseRefreshPendingRef = useRef(false);
   const timelineAbortRef = useRef<AbortController | null>(null);
   const detailRequestRef = useRef(0);
-  const notify = useNotifications({
-    notifications: config.codexNotifications ?? {},
-    onRefresh,
-    scope: "codex",
-  });
 
   const loadBase = useCallback(async () => {
     if (baseRequestRef.current) {
@@ -319,7 +312,7 @@ export default function CodexTab({ config, onRefresh }: Props) {
         map.set(key, {
           key,
           cwd: session.cwd,
-          folder: basename(session.cwd) || "未知路径",
+          folder: basename(session.cwd) || uiText("未知路径"),
           sessions: [session],
           events: [],
           lastEventAt: session.lastEventAt,
@@ -336,7 +329,7 @@ export default function CodexTab({ config, onRefresh }: Props) {
         group = {
           key,
           cwd: hookCwd,
-          folder: basename(hookCwd) || "其他事件",
+          folder: basename(hookCwd) || uiText("其他事件"),
           sessions: [],
           events: [],
           lastEventAt: entry.at,
@@ -416,7 +409,7 @@ export default function CodexTab({ config, onRefresh }: Props) {
     try {
       setCaffeinateState(await setCaffeinate(active));
     } catch (reason) {
-      setError(`切换防睡眠失败：${reason instanceof Error ? reason.message : String(reason)}`);
+      setError(formatText("切换防睡眠失败：{0}", reason instanceof Error ? reason.message : String(reason)));
     }
   };
 
@@ -479,11 +472,11 @@ export default function CodexTab({ config, onRefresh }: Props) {
   };
 
   const clearData = async () => {
-    if (!confirm("确认停止原文采集并清空 Codex hooks、trace 文件和索引？Claude 日志不会受影响。")) return;
+    if (!confirm(uiText("确认停止原文采集并清空 Codex hooks、trace 文件和索引？Claude 日志不会受影响。"))) return;
     try {
       await clearCodexDataApi();
       selectSession(null);
-      setCaptureMessage("采集已关闭；完全退出 Codex 后，当前进程才会停止写入。trace 文件已清空。");
+      setCaptureMessage(uiText("采集已关闭；完全退出 Codex 后，当前进程才会停止写入。trace 文件已清空。"));
       await loadBase();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
@@ -530,52 +523,52 @@ export default function CodexTab({ config, onRefresh }: Props) {
             className={`${styles.statusDot}${sse === "live" ? ` ${styles.statusDotOpen}` : sse === "offline" ? ` ${styles.statusDotClosed}` : ""}`}
           />
           <span className={styles.statusLabel}>
-            {sse === "live" ? "实时连接" : sse === "offline" ? "已断开" : "连接中…"}
+            {sse === "live" ? uiText("实时连接") : sse === "offline" ? uiText("已断开") : uiText("连接中…")}
           </span>
         </div>
 
         <div className={styles.toggleGroup}>
           <span className={styles.toggleGroupLabel}>Hooks：</span>
           <span className={`${styles.statusDot}${status?.hooks.installed ? ` ${styles.statusDotOpen}` : ` ${styles.statusDotClosed}`}`} />
-          <span className={styles.statusLabel}>{status?.hooks.installed ? "已连接" : "未安装"}</span>
+          <span className={styles.statusLabel}>{status?.hooks.installed ? uiText("已连接") : uiText("未安装")}</span>
           {!status?.hooks.installed && (
             <button type="button" className="btnGhost btnSm" disabled={installing} onClick={() => void installHooks()}>
-              {installing ? "安装中…" : "安装 Hooks"}
+              {installing ? uiText("安装中…") : uiText("安装 Hooks")}
             </button>
           )}
         </div>
 
-        <NotificationControls notify={notify} showMacos={false} />
+        <NotificationControls config={config} onRefresh={onRefresh} scope="codex" />
 
         {status && (
           <div className={styles.toggleGroup}>
-            <span className={styles.toggleGroupLabel}>原文：</span>
+            <span className={styles.toggleGroupLabel}>{uiText("原文：")}</span>
             <span className={`${styles.statusDot}${status.trace.configured ? ` ${styles.statusDotOpen}` : ` ${styles.statusDotClosed}`}`} />
             <span className={styles.statusLabel}>
-              {status.trace.configured ? "采集已开启" : "默认关闭"} · {formatBytes(status.trace.usedBytes)}
+              {status.trace.configured ? uiText("采集已开启") : uiText("默认关闭")} · {formatBytes(status.trace.usedBytes)}
             </span>
             <button type="button" className="btnGhost btnSm" onClick={() => setTraceConfigOpen((open) => !open)}>
-              {traceConfigOpen ? "收起" : "配置"}
+              {traceConfigOpen ? uiText("收起") : uiText("配置")}
             </button>
           </div>
         )}
 
         {caffeinate.supported && (
           <div className={styles.toggleGroup}>
-            <label className={styles.toggleChip} title="锁屏或合盖时也保持系统不睡眠">
+            <label className={styles.toggleChip} title={uiText("锁屏或合盖时也保持系统不睡眠")}>
               <input
                 type="checkbox"
                 checked={caffeinate.active}
                 onChange={(event) => void toggleCaffeinate(event.target.checked)}
               />
-              防止睡眠
+              {uiText("防止睡眠")}
             </label>
           </div>
         )}
 
         <div className={styles.toolbarSpacer} />
         <span className={styles.summaryLabel}>
-          {overview.sessionCount} 会话 · {overview.hookCount} hooks · {overview.traceBundleCount} traces
+          {overview.sessionCount} {uiText("会话 ·")} {overview.hookCount} hooks · {overview.traceBundleCount} traces
         </span>
         <SessionFinder
           runtime="codex"
@@ -585,48 +578,24 @@ export default function CodexTab({ config, onRefresh }: Props) {
         />
         {selectedSession && (
           <button type="button" className="btnGhost btnSm" onClick={() => selectSession(null)}>
-            ← 返回项目列表
+            {uiText("← 返回项目列表")}
           </button>
         )}
         <button type="button" className="btnGhost btnSm" onClick={() => void clearData()}>
-          清空记录
+          {uiText("清空记录")}
         </button>
       </div>
 
       {error && <div className={styles.errorBanner}>{error}</div>}
 
-      {notify.dingtalkOpen && (
-        <DingTalkPanel
-          config={notify.dingtalk}
-          saving={notify.dingSaving}
-          testing={notify.dingTesting}
-          notificationLabel="PermissionRequest"
-          onSave={notify.handleSaveDingTalk}
-          onTest={notify.handleTestDingTalk}
-          onChangeEvents={(next) => void notify.handleChangeDingtalkEvents(next)}
-        />
-      )}
-
-      {notify.feishuOpen && (
-        <FeishuPanel
-          config={notify.feishu}
-          saving={notify.feishuSaving}
-          testing={notify.feishuTesting}
-          notificationLabel="PermissionRequest"
-          onSave={notify.handleSaveFeishu}
-          onTest={notify.handleTestFeishu}
-          onChangeEvents={(next) => void notify.handleChangeFeishuEvents(next)}
-        />
-      )}
-
       {!status?.hooks.installed && !loading && (
         <div className={styles.setupPanel}>
           <div>
-            <strong>连接 Codex Hooks</strong>
-            <p>只安装日志 Hooks，不修改登录或 API 地址；安装后请在 Codex CLI 运行 <code>/hooks</code> 完成一次信任。</p>
+            <strong>{uiText("连接 Codex Hooks")}</strong>
+            <p>{uiText("只安装日志 Hooks，不修改登录或 API 地址；安装后请在 Codex CLI 运行")} <code>/hooks</code> {uiText("完成一次信任。")}</p>
           </div>
           <button type="button" className={styles.primaryButton} disabled={installing} onClick={() => void installHooks()}>
-            {installing ? "安装中…" : "安装 Hooks"}
+            {installing ? uiText("安装中…") : uiText("安装 Hooks")}
           </button>
         </div>
       )}
@@ -635,9 +604,9 @@ export default function CodexTab({ config, onRefresh }: Props) {
         <div className={styles.tracePanelConfig}>
           <div className={styles.traceConfigLead}>
             <div>
-              <strong>模型请求原文</strong>
+              <strong>{uiText("模型请求原文")}</strong>
               <p>
-                {status.trace.configured ? "环境开关已开启" : "默认关闭，手动开启"}
+                {status.trace.configured ? uiText("环境开关已开启") : uiText("默认关闭，手动开启")}
                 {" · "}{formatBytes(status.trace.usedBytes)} / {formatBytes(status.trace.maxBytes)}
                 {" · "}{status.trace.bundleCount} bundles
               </p>
@@ -646,14 +615,14 @@ export default function CodexTab({ config, onRefresh }: Props) {
             {captureMessage && <small>{captureMessage}</small>}
           </div>
           <div className={styles.traceConfigActions}>
-            <span>切换后需完全退出并重开 Codex</span>
+            <span>{uiText("切换后需完全退出并重开 Codex")}</span>
             <button
               type="button"
               className={status.trace.configured ? styles.stopButton : styles.primaryButton}
               disabled={captureChanging}
               onClick={() => void toggleTraceCapture()}
             >
-              {captureChanging ? "处理中…" : status.trace.configured ? "结束采集" : "开启原文日志"}
+              {captureChanging ? uiText("处理中…") : status.trace.configured ? uiText("结束采集") : uiText("开启原文日志")}
             </button>
           </div>
         </div>
@@ -663,7 +632,7 @@ export default function CodexTab({ config, onRefresh }: Props) {
         <div className={styles.projectGrid}>
           {!loading && projectGroups.length === 0 ? (
             <div className={styles.emptyHint}>
-              暂无活跃项目。在终端运行 <code>claude-proxy codex hook install</code> 安装 Codex Hooks。
+              {uiText("暂无活跃项目。在终端运行")} <code>claude-proxy codex hook install</code> {uiText("安装 Codex Hooks。")}
             </div>
           ) : (
             overviewGroups.slice(0, PROJECT_CARD_LIMIT).map((group) => (
@@ -678,12 +647,12 @@ export default function CodexTab({ config, onRefresh }: Props) {
                   >
                     <span>{group.folder}</span>
                     <span className={styles.eventStreamCount}>
-                      {group.sessions.length} session · {group.events.length} 条
+                      {group.sessions.length} session · {group.events.length} {uiText("条")}
                     </span>
                   </button>
                 </div>
                 {group.events.length === 0 ? (
-                  <div className={styles.emptyHint}>暂无事件</div>
+                  <div className={styles.emptyHint}>{uiText("暂无事件")}</div>
                 ) : (
                   <div className={styles.eventList}>
                     {group.events.slice(0, 5).map((entry) => renderEvent(entry))}
@@ -703,12 +672,12 @@ export default function CodexTab({ config, onRefresh }: Props) {
         <div className={styles.layout}>
           <aside className={styles.sessionList}>
             <div className={styles.sessionListHeader}>
-              <span>全部 Session</span>
-              <span className={styles.sessionListHeaderBadge}>{sessions.length} 个</span>
+              <span>{uiText("全部 Session")}</span>
+              <span className={styles.sessionListHeaderBadge}>{sessions.length} {uiText("个")}</span>
             </div>
             <button type="button" className={styles.sessionItem} onClick={() => selectSession(null)}>
-              <span className={styles.sessionItemTitle}>项目总览</span>
-              <span className={styles.sessionItemMeta}>{globalTimeline.length} 条最近事件</span>
+              <span className={styles.sessionItemTitle}>{uiText("项目总览")}</span>
+              <span className={styles.sessionItemMeta}>{globalTimeline.length} {uiText("条最近事件")}</span>
             </button>
             {projectGroups.filter((group) => group.sessions.length > 0).map((group) => {
               const collapsed = collapsedGroups.has(group.key);
@@ -740,7 +709,7 @@ export default function CodexTab({ config, onRefresh }: Props) {
                         >
                           <span className={styles.sessionItemTitleText}>{session.title || shortId(session.sessionId)}</span>
                           <span className={styles.sessionItemMeta}>
-                            {session.eventCount} 事件 · {session.lastEventName || "—"} · {formatTime(session.lastEventAt)}
+                            {session.eventCount} {uiText("事件 ·")} {session.lastEventName || "—"} · {formatTime(session.lastEventAt)}
                           </span>
                         </button>
                       ))}
@@ -753,8 +722,8 @@ export default function CodexTab({ config, onRefresh }: Props) {
 
           <section className={styles.eventStream}>
             <div className={styles.eventStreamHeader}>
-              <span>{basename(selectedSummary?.cwd ?? null) || shortId(selectedSession)} 时间轴</span>
-              <span className={styles.eventStreamCount}>{visibleTimeline.length} 条</span>
+              <span>{basename(selectedSummary?.cwd ?? null) || shortId(selectedSession)} {uiText("时间轴")}</span>
+              <span className={styles.eventStreamCount}>{visibleTimeline.length} {uiText("条")}</span>
             </div>
             <div className={styles.filterBar}>
               <div className={styles.filterChips}>
@@ -765,7 +734,7 @@ export default function CodexTab({ config, onRefresh }: Props) {
                     key={kind}
                     onClick={() => setFilter(kind)}
                   >
-                    {kind === "all" ? "全部" : kind === "conversation" ? "对话" : kind === "model" ? "模型原文" : "工具"}
+                    {kind === "all" ? uiText("全部") : kind === "conversation" ? uiText("对话") : kind === "model" ? uiText("模型原文") : uiText("工具")}
                   </button>
                 ))}
               </div>
@@ -773,13 +742,13 @@ export default function CodexTab({ config, onRefresh }: Props) {
                 className={styles.filterSearch}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="搜索消息、工具或模型"
+                placeholder={uiText("搜索消息、工具或模型")}
               />
             </div>
             {visibleTimeline.length === 0 ? (
               <div className={styles.emptyHint} role="status">
-                {timelineStatus === "loading" ? "正在加载会话…" :
-                  timelineStatus === "failed" ? "会话加载失败，请重新打开会话。" : "这里还没有匹配的事件"}
+                {timelineStatus === "loading" ? uiText("正在加载会话…") :
+                  timelineStatus === "failed" ? uiText("会话加载失败，请重新打开会话。") : uiText("这里还没有匹配的事件")}
               </div>
             ) : (
               <div className={styles.eventList}>
@@ -803,11 +772,11 @@ export default function CodexTab({ config, onRefresh }: Props) {
             </header>
             <div className={styles.traceMeta}>
               <span>seq {traceSelection.seq}</span>
-              <span>{new Date(traceSelection.at).toLocaleString()}</span>
+              <span>{new Date(traceSelection.at).toLocaleString(locale)}</span>
               <span>{shortId(traceSelection.threadId)}</span>
             </div>
             <div className={styles.traceDetailBody}>
-              {detailLoading && <p className={styles.empty}>正在从 Codex trace 文件读取…</p>}
+              {detailLoading && <p className={styles.empty}>{uiText("正在从 Codex trace 文件读取…")}</p>}
               {!detailLoading && traceDetail && (
                 <>
                   <p className={styles.detailTitle}>Event envelope</p>
@@ -823,7 +792,7 @@ export default function CodexTab({ config, onRefresh }: Props) {
                         : <pre>{String(payload.content)}</pre>}
                     </section>
                   ))}
-                  {traceDetail.payloads.length === 0 && <p className={styles.empty}>此事件没有外部 payload</p>}
+                  {traceDetail.payloads.length === 0 && <p className={styles.empty}>{uiText("此事件没有外部 payload")}</p>}
                   <footer title={traceDetail.bundlePath}>{traceDetail.bundlePath}</footer>
                 </>
               )}

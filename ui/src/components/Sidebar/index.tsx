@@ -1,3 +1,4 @@
+import { locale, switchLanguage, t as uiText } from "../../i18n";
 import { useState } from "react";
 import { UpdateControl } from "./UpdateControl";
 import { CodexLogo } from "../CodexLogo";
@@ -16,7 +17,7 @@ interface Props {
 const navItems: { id: Tab; label: string; icon: JSX.Element }[] = [
   {
     id: "config",
-    label: "配置",
+    label: uiText("配置"),
     icon: (
       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="10" cy="10" r="3" />
@@ -26,7 +27,7 @@ const navItems: { id: Tab; label: string; icon: JSX.Element }[] = [
   },
   {
     id: "logs",
-    label: "日志",
+    label: uiText("日志"),
     icon: (
       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
         <rect x="3" y="2" width="14" height="16" rx="2" />
@@ -55,7 +56,7 @@ const navItems: { id: Tab; label: string; icon: JSX.Element }[] = [
   },
   {
     id: "analytics",
-    label: "分析",
+    label: uiText("分析"),
     icon: (
       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
         <polyline points="3,16 7,10 11,13 17,4" />
@@ -66,7 +67,7 @@ const navItems: { id: Tab; label: string; icon: JSX.Element }[] = [
   },
   {
     id: "projects",
-    label: "项目",
+    label: uiText("项目"),
     icon: (
       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
         <path d="M2 5a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V5z" />
@@ -101,7 +102,7 @@ const Sidebar = ({ tab, onTabChange, activeTargetName, onShutdown, isShuttingDow
             {activeTargetName ? (
               <span className={styles.brandSub}>{activeTargetName}</span>
             ) : (
-              <span className={styles.brandSubMuted}>未选择目标</span>
+              <span className={styles.brandSubMuted}>{uiText("未选择目标")}</span>
             )}
           </div>
         )}
@@ -109,7 +110,7 @@ const Sidebar = ({ tab, onTabChange, activeTargetName, onShutdown, isShuttingDow
 
       {/* Navigation */}
       <nav className={styles.nav}>
-        {!collapsed && <div className={styles.navLabel}>导航</div>}
+        {!collapsed && <div className={styles.navLabel}>{uiText("导航")}</div>}
         {navItems.map((item) => (
           <button
             key={item.id}
@@ -131,8 +132,8 @@ const Sidebar = ({ tab, onTabChange, activeTargetName, onShutdown, isShuttingDow
           href="https://github.com/ucasYToo/pasa/blob/main/README.zh-CN.md"
           target="_blank"
           rel="noopener noreferrer"
-          title="在 Pasa 统一查看 Claude Code、Codex 和 DeepSeek Harness 的运行轨迹"
-          aria-label="了解 Pasa 的多 Agent 轨迹管理（在新窗口打开 GitHub）"
+          title={uiText("在 Pasa 统一查看 Claude Code、Codex 和 DeepSeek Harness 的运行轨迹")}
+          aria-label={uiText("了解 Pasa 的多 Agent 轨迹管理（在新窗口打开 GitHub）")}
         >
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <rect width="24" height="24" rx="7" fill="#eeeafe" />
@@ -141,13 +142,21 @@ const Sidebar = ({ tab, onTabChange, activeTargetName, onShutdown, isShuttingDow
           </svg>
           {!collapsed && <span className={styles.navLabel2}>
             <strong>Pasa ↗</strong>
-            <small>统一查看 Agent 轨迹</small>
+            <small>{uiText("统一查看 Agent 轨迹")}</small>
           </span>}
         </a>
+        <button type="button" className={styles.language} onClick={switchLanguage}
+          title={locale === "en" ? "切换到简体中文" : "Switch to English"} aria-label={locale === "en" ? "切换到简体中文" : "Switch to English"}>
+          <svg width="15" height="15" viewBox="0 0 20 20" stroke="currentColor" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="8" /><ellipse cx="10" cy="10" rx="3.5" ry="8" /><path d="M2 10h16" />
+          </svg>
+          <span>{locale === "en" ? "简体中文" : "English"}</span>
+          <strong>{locale === "en" ? "中" : "EN"}</strong>
+        </button>
         {!collapsed && <div className={styles.update}><UpdateControl /></div>}
         {!collapsed && (
           <button className={styles.shutdownBtn} onClick={onShutdown} disabled={isShuttingDown}>
-            {isShuttingDown ? "关闭中…" : "关闭服务"}
+            {isShuttingDown ? uiText("关闭中…") : uiText("关闭服务")}
           </button>
         )}
         <button
@@ -156,7 +165,7 @@ const Sidebar = ({ tab, onTabChange, activeTargetName, onShutdown, isShuttingDow
             try { localStorage.setItem("claude-proxy.sidebarCollapsed", String(!collapsed)); } catch {}
             setCollapsed(!collapsed);
           }}
-          title={collapsed ? "展开侧边栏" : "折叠侧边栏"}
+          title={collapsed ? uiText("展开侧边栏") : uiText("折叠侧边栏")}
         >
           <svg
             width="16"
@@ -174,7 +183,7 @@ const Sidebar = ({ tab, onTabChange, activeTargetName, onShutdown, isShuttingDow
           >
             <polyline points="10,3 5,8 10,13" />
           </svg>
-          {!collapsed && <span>折叠</span>}
+          {!collapsed && <span>{uiText("折叠")}</span>}
         </button>
       </div>
     </aside>

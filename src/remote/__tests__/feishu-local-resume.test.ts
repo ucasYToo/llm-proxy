@@ -9,6 +9,7 @@ test("Feishu quotes resume exactly one local session and the final text can be q
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "feishu-resume-test-"));
   const env = { ...process.env };
   process.env.HOME = home;
+  process.env.LLM_PROXY_LANG = "zh-CN";
   process.env.CLAUDE_CONFIG_DIR = path.join(home, ".claude");
   jest.resetModules();
   const handler: Record<string, Function> = {};
@@ -26,7 +27,8 @@ test("Feishu quotes resume exactly one local session and the final text can be q
   jest.doMock("../cli-runner", () => ({ runClaudePrint: run }));
   jest.doMock("@larksuiteoapi/node-sdk", () => ({
     AppType: { SelfBuild: 1 },
-    Domain: { Feishu: 1 },
+    Domain: { Feishu: 0, Lark: 1 },
+    DefaultCache: class {},
     LoggerLevel: { warn: 2 },
     EventDispatcher: class {
       register(events: object) {
@@ -376,6 +378,8 @@ test("Feishu quotes resume exactly one local session and the final text can be q
     db.closeDb();
     if (env.HOME) process.env.HOME = env.HOME;
     else delete process.env.HOME;
+    if (env.LLM_PROXY_LANG) process.env.LLM_PROXY_LANG = env.LLM_PROXY_LANG;
+    else delete process.env.LLM_PROXY_LANG;
     if (env.CLAUDE_CONFIG_DIR)
       process.env.CLAUDE_CONFIG_DIR = env.CLAUDE_CONFIG_DIR;
     else delete process.env.CLAUDE_CONFIG_DIR;

@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../i18n";
 import type { ModelCostSummary } from "../types";
 import { formatCost } from "../types";
 import styles from "./index.module.css";
@@ -22,8 +23,8 @@ const ModelBreakdown = ({ models }: Props) => {
   if (models.length === 0) {
     return (
       <div className={styles.card}>
-        <h3 className={styles.title}>模型费用分布</h3>
-        <div className={styles.empty}>暂无模型数据</div>
+        <h3 className={styles.title}>{uiText("模型费用分布")}</h3>
+        <div className={styles.empty}>{uiText("暂无模型数据")}</div>
       </div>
     );
   }
@@ -33,7 +34,7 @@ const ModelBreakdown = ({ models }: Props) => {
 
   return (
     <div className={styles.card}>
-      <h3 className={styles.title}>模型费用分布</h3>
+      <h3 className={styles.title}>{uiText("模型费用分布")}</h3>
       <div className={styles.list}>
         {sorted.map((model, i) => {
           const pct = maxCost > 0 ? (model.totalCostUsd / maxCost) * 100 : 0;
@@ -55,7 +56,7 @@ const ModelBreakdown = ({ models }: Props) => {
                 />
               </div>
               <div className={styles.meta}>
-                <span>{model.requestCount} 请求</span>
+                <span>{model.requestCount} {uiText("请求")}</span>
                 <span>{(model.totalTokens / 1000).toFixed(1)}K tokens</span>
               </div>
             </div>

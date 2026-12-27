@@ -215,6 +215,19 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE raw_cursors ADD COLUMN skipping INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE feishu_resume_notices ADD COLUMN card TEXT;
    ALTER TABLE feishu_resume_notices ADD COLUMN retryAt INTEGER NOT NULL DEFAULT 0;`,
+  `CREATE TABLE wechat_inbound (id TEXT PRIMARY KEY);
+   CREATE TABLE wechat_notices (
+     id TEXT PRIMARY KEY, account TEXT NOT NULL, owner TEXT NOT NULL, binding TEXT NOT NULL,
+     session TEXT NOT NULL, cwd TEXT NOT NULL, turn TEXT NOT NULL, thread TEXT,
+     scope TEXT NOT NULL, status TEXT NOT NULL, created INTEGER NOT NULL,
+     UNIQUE(account,owner,binding,session,turn)
+   );
+   CREATE TABLE wechat_notice_refs (
+     binding TEXT NOT NULL, providerMessageId TEXT NOT NULL,
+     notice TEXT NOT NULL REFERENCES wechat_notices(id) ON DELETE CASCADE,
+     PRIMARY KEY(binding,providerMessageId)
+   );
+   CREATE INDEX wechat_notice_ref ON wechat_notice_refs(notice);`,
 ];
 
 let dbInstance: Database.Database | null = null;

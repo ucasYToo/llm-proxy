@@ -1,3 +1,4 @@
+import { t as uiText } from "../../i18n";
 import { useCallback, useEffect, useState } from "react";
 import type { SessionAnalyticsData } from "../../lib/api";
 import { fetchSessionAnalytics } from "../../lib/api";
@@ -43,11 +44,11 @@ export default function SessionAnalyticsPanel({ sessionId, onClose }: Props) {
       {/* Header */}
       <div className={styles.header}>
         <div className={styles.headerLeft}>
-          <span className={styles.title}>会话分析</span>
+          <span className={styles.title}>{uiText("会话分析")}</span>
           <span className={styles.sessionId}>{sessionId}</span>
         </div>
         <button className={styles.closeBtn} onClick={onClose}>
-          ← 返回
+          {uiText("← 返回")}
         </button>
       </div>
 
@@ -55,20 +56,20 @@ export default function SessionAnalyticsPanel({ sessionId, onClose }: Props) {
       {loading && (
         <div className={styles.loading}>
           <div className={styles.spinner} />
-          <span>加载分析数据…</span>
+          <span>{uiText("加载分析数据…")}</span>
         </div>
       )}
 
       {/* Error state */}
       {!loading && error && (
         <div className={styles.error}>
-          加载失败：{error}
+          {uiText("加载失败：")}{error}
           <button
             className="btnGhost btnSm"
             onClick={() => void load()}
             style={{ marginLeft: 12 }}
           >
-            重试
+            {uiText("重试")}
           </button>
         </div>
       )}
@@ -79,7 +80,7 @@ export default function SessionAnalyticsPanel({ sessionId, onClose }: Props) {
           {/* Overview: Cost + Health side by side */}
           <div className={styles.overviewRow}>
             <div className={styles.overviewCost}>
-              <div className={styles.cardTitle}>费用概览</div>
+              <div className={styles.cardTitle}>{uiText("费用概览")}</div>
               {data.costSummary ? (
                 <CostSummaryView summary={data.costSummary} />
               ) : (
@@ -91,7 +92,7 @@ export default function SessionAnalyticsPanel({ sessionId, onClose }: Props) {
                     padding: "8px 0",
                   }}
                 >
-                  暂无费用数据
+                  {uiText("暂无费用数据")}
                 </div>
               )}
             </div>
@@ -100,7 +101,7 @@ export default function SessionAnalyticsPanel({ sessionId, onClose }: Props) {
                 className={styles.cardTitle}
                 style={{ alignSelf: "flex-start" }}
               >
-                健康度
+                {uiText("健康度")}
               </div>
               <HealthGauge metrics={data.health} />
             </div>
@@ -108,19 +109,19 @@ export default function SessionAnalyticsPanel({ sessionId, onClose }: Props) {
 
           {/* Tool Heatmap */}
           <div className={styles.card}>
-            <div className={styles.cardTitle}>工具调用</div>
+            <div className={styles.cardTitle}>{uiText("工具调用")}</div>
             <ToolHeatmap data={data.toolUsage} />
           </div>
 
           {/* Token Timeline */}
           <div className={styles.card}>
-            <div className={styles.cardTitle}>Token 时序</div>
+            <div className={styles.cardTitle}>{uiText("Token 时序")}</div>
             <TokenTimeline data={data.tokenTimeSeries} />
           </div>
 
           {/* Subagent Waterfall */}
           <div className={styles.card}>
-            <div className={styles.cardTitle}>子代理生命周期</div>
+            <div className={styles.cardTitle}>{uiText("子代理生命周期")}</div>
             <SubagentWaterfall data={data.subagents} />
           </div>
         </>
@@ -157,7 +158,7 @@ function CostSummaryView({
 
       <div className={styles.statsGrid}>
         <div className={styles.statItem}>
-          <span className={styles.statLabel}>请求数</span>
+          <span className={styles.statLabel}>{uiText("请求数")}</span>
           <span className={styles.statValue}>{requestCount}</span>
         </div>
         <div className={styles.statItem}>
@@ -177,15 +178,15 @@ function CostSummaryView({
           <span className={styles.statValue}>{formatTokens(totalCacheCreationTokens)}</span>
         </div>
         <div className={styles.statItem}>
-          <span className={styles.statLabel}>平均耗时</span>
+          <span className={styles.statLabel}>{uiText("平均耗时")}</span>
           <span className={styles.statValue}>{formatDuration(avgDurationMs)}</span>
         </div>
         <div className={styles.statItem}>
-          <span className={styles.statLabel}>首包延迟</span>
+          <span className={styles.statLabel}>{uiText("首包延迟")}</span>
           <span className={styles.statValue}>{formatDuration(avgFirstChunkMs)}</span>
         </div>
         <div className={styles.statItem}>
-          <span className={styles.statLabel}>平均 TPS</span>
+          <span className={styles.statLabel}>{uiText("平均 TPS")}</span>
           <span className={styles.statValue}>{formatAvgTps(decodeOutputTokens, totalDecodeMs)}</span>
         </div>
       </div>

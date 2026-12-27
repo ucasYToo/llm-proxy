@@ -1,3 +1,4 @@
+import { formatText, t as uiText } from "../../i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchCostSummary } from "../../lib/api";
 import type { CostSummaryData } from "./types";
@@ -53,9 +54,9 @@ const AnalyticsTab = () => {
           const alert = parsed.data as { alertLevel?: string; dailyPct?: number; monthlyPct?: number };
           const pct = Math.max(alert.dailyPct ?? 0, alert.monthlyPct ?? 0);
           if (alert.alertLevel === "exceeded") {
-            setBudgetAlert(`预算已超出 ${pct.toFixed(0)}%`);
+            setBudgetAlert(formatText("预算已超出 {0}%", pct.toFixed(0)));
           } else if (alert.alertLevel === "warning") {
-            setBudgetAlert(`预算预警：已使用 ${pct.toFixed(0)}%`);
+            setBudgetAlert(formatText("预算预警：已使用 {0}%", pct.toFixed(0)));
           }
         }
       } catch {
@@ -75,7 +76,7 @@ const AnalyticsTab = () => {
   if (loading && !data) {
     return (
       <div className={styles.container}>
-        <div className={styles.loading}>加载费用数据…</div>
+        <div className={styles.loading}>{uiText("加载费用数据…")}</div>
       </div>
     );
   }
@@ -84,9 +85,9 @@ const AnalyticsTab = () => {
     return (
       <div className={styles.container}>
         <div className={styles.error}>
-          <p>加载失败：{error}</p>
+          <p>{uiText("加载失败：")}{error}</p>
           <button className="btnGhost btnSm" onClick={() => void load()}>
-            重试
+            {uiText("重试")}
           </button>
         </div>
       </div>
@@ -96,7 +97,7 @@ const AnalyticsTab = () => {
   if (!data) {
     return (
       <div className={styles.container}>
-        <div className={styles.empty}>暂无费用数据。开始使用代理后，费用统计将显示在这里。</div>
+        <div className={styles.empty}>{uiText("暂无费用数据。开始使用代理后，费用统计将显示在这里。")}</div>
       </div>
     );
   }
@@ -110,7 +111,7 @@ const AnalyticsTab = () => {
   if (!hasData) {
     return (
       <div className={styles.container}>
-        <div className={styles.empty}>暂无费用数据。开始使用代理后，费用统计将显示在这里。</div>
+        <div className={styles.empty}>{uiText("暂无费用数据。开始使用代理后，费用统计将显示在这里。")}</div>
       </div>
     );
   }
@@ -124,26 +125,26 @@ const AnalyticsTab = () => {
             className="btnGhost btnSm"
             onClick={() => setBudgetAlert(null)}
           >
-            关闭
+            {uiText("关闭")}
           </button>
         </div>
       )}
 
       <div className={styles.summaryBar}>
         <div className={styles.summaryItem}>
-          <span className={styles.summaryLabel}>总费用</span>
+          <span className={styles.summaryLabel}>{uiText("总费用")}</span>
           <span className={styles.summaryValue}>${data.totalCost.toFixed(2)}</span>
         </div>
         <div className={styles.summaryItem}>
-          <span className={styles.summaryLabel}>今日费用</span>
+          <span className={styles.summaryLabel}>{uiText("今日费用")}</span>
           <span className={styles.summaryValue}>${data.todayCost.toFixed(2)}</span>
         </div>
         <div className={styles.summaryItem}>
-          <span className={styles.summaryLabel}>目标数</span>
+          <span className={styles.summaryLabel}>{uiText("目标数")}</span>
           <span className={styles.summaryValue}>{data.byTarget.length}</span>
         </div>
         <div className={styles.summaryItem}>
-          <span className={styles.summaryLabel}>模型数</span>
+          <span className={styles.summaryLabel}>{uiText("模型数")}</span>
           <span className={styles.summaryValue}>{data.byModel.length}</span>
         </div>
       </div>

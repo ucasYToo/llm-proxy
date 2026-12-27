@@ -1,3 +1,4 @@
+import { errorText, locale, t as uiText } from "../../i18n";
 import { useEffect, useState } from "react";
 import { serviceAction } from "../../lib/api";
 
@@ -17,7 +18,7 @@ async function status(): Promise<Status> {
     cache: "no-store",
     signal: AbortSignal.timeout(5000),
   });
-  if (!res.ok) throw new Error("读取版本失败");
+  if (!res.ok) throw new Error(uiText("读取版本失败"));
   return res.json();
 }
 export function UpdateControl() {
@@ -40,7 +41,7 @@ export function UpdateControl() {
     };
   }, []);
   async function check() {
-    setBusy("检查中…");
+    setBusy(uiText("检查中…"));
     setError("");
     try {
       setInfo(await serviceAction("checkUpdate"));
@@ -52,11 +53,11 @@ export function UpdateControl() {
   }
   async function install() {
     if (!info?.latest) return;
-    setBusy("正在安装…");
+    setBusy(uiText("正在安装…"));
     setError("");
     try {
       await serviceAction("installUpdate", { version: info.latest });
-      setBusy("等待服务重启…");
+      setBusy(uiText("等待服务重启…"));
       for (let i = 0; i < 60; i++) {
         await new Promise((resolve) => setTimeout(resolve, 1000));
         const current = await status().catch(() => null);
@@ -68,7 +69,7 @@ export function UpdateControl() {
           return;
         }
       }
-      throw new Error("服务未就绪，请查看 server.log");
+      throw new Error(uiText("服务未就绪，请查看 server.log"));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -81,13 +82,13 @@ export function UpdateControl() {
         className="btnGhost btnSm"
         title={
           info?.checkedAt
-            ? "上次成功检查 " + new Date(info.checkedAt).toLocaleString()
-            : "检查 npm 最新稳定版"
+            ? uiText("上次成功检查 ") + new Date(info.checkedAt).toLocaleString(locale)
+            : uiText("检查 npm 最新稳定版")
         }
         disabled={!!busy}
         onClick={check}
       >
-        {busy || (info ? "v" + info.current + " · " : "") + "检查更新"}
+        {busy || (info ? "v" + info.current + " · " : "") + uiText("检查更新", "Updates")}
       </button>
       {info?.available &&
         (info.canInstall ? (
@@ -96,7 +97,7 @@ export function UpdateControl() {
             disabled={!!busy}
             onClick={install}
           >
-            更新到 v{info.latest}
+            {uiText("更新到 v")}{info.latest}
           </button>
         ) : (
           <small style={{ overflowWrap: "anywhere", userSelect: "all" }}>
@@ -104,7 +105,7 @@ export function UpdateControl() {
           </small>
         ))}
       {(error || info?.error) && (
-        <small role="status">{error || info?.error}</small>
+        <small role="status">{errorText(error || info?.error || "")}</small>
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { t as uiText } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import type { Config } from "./lib/api";
 import ConfigTab from "./components/ConfigTab/index";
@@ -55,7 +56,7 @@ const App = () => {
   const activeTarget = config.targets.find((t) => t.id === config.activeTarget);
 
   const handleShutdown = async () => {
-    if (!confirm("确认关闭服务？服务关闭后需要重新启动才能使用。")) return;
+    if (!confirm(uiText("确认关闭服务？服务关闭后需要重新启动才能使用。"))) return;
     setIsShuttingDown(true);
     try {
       await fetch("/api/shutdown", { method: "POST" });

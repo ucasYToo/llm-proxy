@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../i18n";
 import { useEffect, useState } from "react";
 import { fetchLogs } from "../../../lib/api";
 import type { LogEntry } from "../../../lib/api";
@@ -63,8 +64,8 @@ const TopSessions = () => {
   if (loading) {
     return (
       <div className={styles.card}>
-        <h3 className={styles.title}>费用最高会话</h3>
-        <div className={styles.loading}>加载中…</div>
+        <h3 className={styles.title}>{uiText("费用最高会话")}</h3>
+        <div className={styles.loading}>{uiText("加载中…")}</div>
       </div>
     );
   }
@@ -72,15 +73,15 @@ const TopSessions = () => {
   if (sessions.length === 0) {
     return (
       <div className={styles.card}>
-        <h3 className={styles.title}>费用最高会话</h3>
-        <div className={styles.empty}>暂无会话数据</div>
+        <h3 className={styles.title}>{uiText("费用最高会话")}</h3>
+        <div className={styles.empty}>{uiText("暂无会话数据")}</div>
       </div>
     );
   }
 
   return (
     <div className={styles.card}>
-      <h3 className={styles.title}>费用最高会话</h3>
+      <h3 className={styles.title}>{uiText("费用最高会话")}</h3>
       <div className={styles.list}>
         {sessions.map((session, i) => (
           <div key={session.sessionId} className={styles.row}>
@@ -90,7 +91,7 @@ const TopSessions = () => {
                 {session.sessionId.slice(0, 12)}…
               </span>
               <div className={styles.meta}>
-                <span>{session.requestCount} 请求</span>
+                <span>{session.requestCount} {uiText("请求")}</span>
                 <span>{formatTokens(session.totalTokens)} tokens</span>
               </div>
             </div>

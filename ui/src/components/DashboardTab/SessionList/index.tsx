@@ -1,3 +1,4 @@
+import { t as uiText, formatText } from "../../../i18n";
 import { type Ref, useMemo, useState } from "react";
 import type { RemoteThread, SessionSummary } from "../../../lib/api";
 import type { SessionGroup } from "../types";
@@ -5,12 +6,12 @@ import { basename, shortSession, formatTime } from "../utils";
 import styles from "../index.module.css";
 
 const REMOTE_STATUS_LABELS: Record<RemoteThread["status"], string> = {
-  pending: "待启动",
-  queued: "排队",
-  running: "运行中",
-  waiting_permission: "待审批",
-  done: "完成",
-  failed: "失败",
+  pending: uiText("待启动"),
+  queued: uiText("排队"),
+  running: uiText("运行中"),
+  waiting_permission: uiText("待审批"),
+  done: uiText("完成"),
+  failed: uiText("失败"),
 };
 
 const REMOTE_STATUS_WEIGHT: Record<RemoteThread["status"], number> = {
@@ -35,11 +36,17 @@ const compareRemotePriority = (a: RemoteThread, b: RemoteThread): number => {
 const compareRemoteRecency = (a: RemoteThread, b: RemoteThread): number =>
   remoteTime(b) - remoteTime(a);
 
+const remotePlatform = (thread: RemoteThread) => {
+  if (thread.source === "wechat") return uiText("微信");
+  if (thread.source === "feishu") return thread.sourceBotId?.startsWith("lark:") ? "Lark" : uiText("飞书");
+  return "Web";
+};
+
 const remoteThreadLabel = (thread: RemoteThread): string =>
-  thread.title || basename(thread.cwd) || (thread.source === "feishu" ? "飞书远程" : "Web 远程");
+  thread.title || basename(thread.cwd) || remotePlatform(thread);
 
 const remoteThreadTooltip = (thread: RemoteThread): string =>
-  `#${thread.shortId} · ${REMOTE_STATUS_LABELS[thread.status]}\n${thread.title || thread.cwd || thread.id}`;
+  `${remotePlatform(thread)} · #${thread.shortId} · ${REMOTE_STATUS_LABELS[thread.status]}\n${thread.title || thread.cwd || thread.id}`;
 
 interface Props {
   activeRow?: Ref<HTMLButtonElement>;
@@ -120,10 +127,10 @@ const SessionList = ({
   return (
     <aside className={styles.sessionList}>
       <div className={styles.sessionListHeader}>
-        <span>全部 Session</span>
+        <span>{uiText("全部 Session")}</span>
         {remoteThreads.length > 0 && (
           <span className={styles.sessionListHeaderBadge}>
-            {activeRemoteCount > 0 ? `${activeRemoteCount} 远程中` : `${remoteThreads.length} 远程`}
+            {activeRemoteCount > 0 ? formatText("{0} 远程中", activeRemoteCount) : formatText("{0} 远程", remoteThreads.length)}
           </span>
         )}
       </div>
@@ -131,11 +138,11 @@ const SessionList = ({
         className={`${styles.sessionItem}${!selectedSession ? ` ${styles.sessionItemActive}` : ""}`}
         onClick={() => onSelectSession(null)}
       >
-        <div className={styles.sessionItemTitle}>全部</div>
-        <div className={styles.sessionItemMeta}>{eventCount} 条最近事件</div>
+        <div className={styles.sessionItemTitle}>{uiText("全部")}</div>
+        <div className={styles.sessionItemMeta}>{eventCount} {uiText("条最近事件")}</div>
       </button>
       {sessionGroups.length === 0 ? (
-        <div className={styles.emptyHint}>暂无活跃 session</div>
+        <div className={styles.emptyHint}>{uiText("暂无活跃 session")}</div>
       ) : (
         sessionGroups.map((group) => {
           const collapsed = collapsedGroups.has(group.key);
@@ -162,7 +169,7 @@ const SessionList = ({
                     className={`${styles.remoteInlineBadge} ${styles[`remoteStatus_${groupRemote.status}`] ?? ""}`}
                     title={remoteThreadTooltip(groupRemote)}
                   >
-                    远程 {REMOTE_STATUS_LABELS[groupRemote.status]}
+                    {uiText("远程")} {REMOTE_STATUS_LABELS[groupRemote.status]}
                   </span>
                 )}
                 <span className={styles.sessionGroupCount}>{group.sessions.length}</span>
@@ -192,7 +199,7 @@ const SessionList = ({
                         type="button"
                         className={styles.sessionGroupRemarkBtn}
                         onClick={() => group.cwd && submitEdit(group.cwd)}
-                        title="保存（Enter）"
+                        title={uiText("保存（Enter）")}
                       >
                         ✓
                       </button>
@@ -200,7 +207,7 @@ const SessionList = ({
                         type="button"
                         className={styles.sessionGroupRemarkBtn}
                         onClick={cancelEdit}
-                        title="取消（Esc）"
+                        title={uiText("取消（Esc）")}
                       >
                         ✕
                       </button>
@@ -213,7 +220,7 @@ const SessionList = ({
                           type="button"
                           className={styles.sessionGroupRemarkBtn}
                           onClick={() => startEdit(group)}
-                          title={group.remark ? "编辑备注" : "添加备注"}
+                          title={group.remark ? uiText("编辑备注") : uiText("添加备注")}
                         >
                           ✎
                         </button>
@@ -252,7 +259,7 @@ const SessionList = ({
                           )}
                         </div>
                         <div className={styles.sessionItemMeta}>
-                          {s.eventCount} 事件 · {s.lastEventName || "—"} · {formatTime(s.lastEventAt)}
+                          {s.eventCount} {uiText("事件 ·")} {s.lastEventName || "—"} · {formatTime(s.lastEventAt)}
                           {hasTitle && (
                             <span className={styles.sessionItemSidInline}>
                               {" · "}{shortSession(s.sessionId)}
@@ -271,8 +278,8 @@ const SessionList = ({
       {recentRemoteThreads.length > 0 && (
         <div className={styles.remoteMiniPanel}>
           <div className={styles.remoteMiniHeader}>
-            <span>远程对话</span>
-            <span>{activeRemoteCount > 0 ? `${activeRemoteCount} 进行中` : `${remoteThreads.length} 条`}</span>
+            <span>{uiText("远程对话")}</span>
+            <span>{activeRemoteCount > 0 ? formatText("{0} 进行中", activeRemoteCount) : formatText("{0} 条", remoteThreads.length)}</span>
           </div>
           {recentRemoteThreads.map((thread) => (
             <div key={thread.id} className={styles.remoteMiniItem} title={remoteThreadTooltip(thread)}>

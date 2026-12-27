@@ -1,3 +1,4 @@
+import { locale } from "../../i18n";
 import type { HookEntry } from "../../lib/api";
 
 export const MAX_BUFFER = 500;
@@ -24,7 +25,7 @@ export const cwdFromEntry = (e: HookEntry): string | null => {
 
 export const formatTime = (iso: string): string => {
   try {
-    return new Date(iso).toLocaleTimeString();
+    return new Date(iso).toLocaleTimeString(locale);
   } catch {
     return iso;
   }

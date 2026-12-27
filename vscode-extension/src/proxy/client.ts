@@ -1,3 +1,4 @@
+import * as vscode from "vscode";
 import { getProxyHost, getProxyPort } from "../utils/config";
 
 export interface ProxyConfig {
@@ -26,7 +27,7 @@ export async function fetchProxyConfig(): Promise<ProxyConfig> {
   const url = `http://${host}:${port}/api/query?type=config`;
   const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
   if (!res.ok) {
-    throw new Error(`Proxy returned ${res.status}: ${res.statusText}`);
+    throw new Error(vscode.l10n.t("Proxy returned {0} · {1}", res.status, res.statusText));
   }
   return (await res.json()) as ProxyConfig;
 }

@@ -1,3 +1,4 @@
+import { tr } from "../lib/locale";
 import type { RemoteProgressSnapshot } from "./progress";
 
 export interface FeishuProgressCardOptions {
@@ -10,13 +11,13 @@ const MAX_PREVIEW = 2600;
 
 const statusMeta: Record<
   RemoteProgressSnapshot["status"],
-  { label: string; template: string }
+  { label: [string, string]; template: string }
 > = {
-  queued: { label: "排队中", template: "grey" },
-  running: { label: "运行中", template: "blue" },
-  waiting_permission: { label: "等待审批", template: "orange" },
-  done: { label: "已完成", template: "green" },
-  failed: { label: "失败", template: "red" },
+  queued: { label: ["排队中", "Queued"], template: "grey" },
+  running: { label: ["运行中", "Running"], template: "blue" },
+  waiting_permission: { label: ["等待审批", "Awaiting approval"], template: "orange" },
+  done: { label: ["已完成", "Done"], template: "green" },
+  failed: { label: ["失败", "Failed"], template: "red" },
 };
 
 const truncate = (value: string, max: number): string =>
@@ -58,12 +59,13 @@ export const buildFeishuProgressCard = (
   options: FeishuProgressCardOptions = {},
 ): Record<string, unknown> => {
   const meta = statusMeta[snapshot.status] ?? statusMeta.running;
+  const label = tr(...meta.label);
   const showToolEvents = options.showToolEvents ?? true;
   const events = snapshot.events.slice(-MAX_EVENTS);
   const tools = snapshot.tools.slice(-8);
   const phase = snapshot.phase.trim();
   const statusText =
-    phase && phase !== meta.label ? `${meta.label} · ${mdEscape(phase)}` : meta.label;
+    phase && phase !== label ? `${label} · ${mdEscape(phase)}` : label;
 
   const elements: Array<Record<string, unknown>> = [
     {
@@ -71,9 +73,9 @@ export const buildFeishuProgressCard = (
       text: textObj(
         [
           `**Thread** #${snapshot.shortId}`,
-          `**项目** ${mdEscape(snapshot.project)}`,
-          `**状态** ${statusText}`,
-          `**耗时** ${durationLabel(snapshot.elapsedMs)}`,
+          `**${tr("项目", "Project")}** ${mdEscape(snapshot.project)}`,
+          `**${tr("状态", "Status")}** ${statusText}`,
+          `**${tr("耗时", "Elapsed")}** ${durationLabel(snapshot.elapsedMs)}`,
         ].join("  ·  "),
       ),
     },
@@ -82,21 +84,21 @@ export const buildFeishuProgressCard = (
   if (showToolEvents && tools.length > 0) {
     elements.push({
       tag: "div",
-      text: textObj(`**工具摘要**\n${tools.map((tool) => `\`${mdEscape(tool)}\``).join("  ")}`),
+      text: textObj(`**${tr("工具摘要", "Tools")}**\n${tools.map((tool) => `\`${mdEscape(tool)}\``).join("  ")}`),
     });
   }
 
   if (events.length > 0) {
     elements.push({
       tag: "div",
-      text: textObj(`**过程**\n${events.map((item) => `- ${mdEscape(item)}`).join("\n")}`),
+      text: textObj(`**${tr("过程", "Activity")}**\n${events.map((item) => `- ${mdEscape(item)}`).join("\n")}`),
     });
   }
 
   if (snapshot.error) {
     elements.push({
       tag: "div",
-      text: textObj(`**错误**\n${mdEscape(truncate(snapshot.error, 1200))}`),
+      text: textObj(`**${tr("错误", "Error")}**\n${mdEscape(truncate(snapshot.error, 1200))}`),
     });
   }
 
@@ -108,7 +110,7 @@ export const buildFeishuProgressCard = (
           tag: "button",
           text: {
             tag: "plain_text",
-            content: "打开 Dashboard",
+            content: tr("打开 Dashboard", "Open dashboard"),
           },
           type: "default",
           url: snapshot.dashboardUrl,
@@ -126,7 +128,7 @@ export const buildFeishuProgressCard = (
       template: meta.template,
       title: {
         tag: "plain_text",
-        content: `Claude Code · ${meta.label}`,
+        content: `Claude Code · ${label}`,
       },
     },
     elements,

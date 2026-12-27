@@ -1,3 +1,4 @@
+import { locale, t as uiText } from "../../i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HookEntry } from "../../lib/api";
 import { JsonViewer } from "../JsonViewer";
@@ -123,7 +124,7 @@ export function HookDetailPanel({ entry, onClose }: HookDetailPanelProps) {
           <button
             className="btnGhost btnSm"
             onClick={() => setIsFullscreen((v) => !v)}
-            title={isFullscreen ? "退出全屏" : "全屏"}
+            title={isFullscreen ? uiText("退出全屏") : uiText("全屏")}
           >
             {isFullscreen ? "⊡" : "⛶"}
           </button>
@@ -138,8 +139,8 @@ export function HookDetailPanel({ entry, onClose }: HookDetailPanelProps) {
             <span className={styles.mono}>{shortSession(entry.sessionId)}</span>
           </span>
           <span>
-            <strong>时间：</strong>
-            {new Date(entry.createdAt).toLocaleString()}
+            <strong>{uiText("时间：")}</strong>
+            {new Date(entry.createdAt).toLocaleString(locale)}
           </span>
           {cwd && (
             <span className={styles.metaCwd} title={cwd}>
@@ -159,13 +160,13 @@ export function HookDetailPanel({ entry, onClose }: HookDetailPanelProps) {
             )
           ) : (
             <p className="empty" style={{ padding: 16 }}>
-              无数据
+              {uiText("无数据")}
             </p>
           )}
         </div>
 
         <div className={styles.keyboardHint}>
-          <span>ESC 关闭</span>
+          <span>{uiText("ESC 关闭")}</span>
         </div>
       </div>
     </>

@@ -1,7 +1,20 @@
 import { v4 as uuidv4 } from "uuid";
 import { getDb } from "./db";
 
-export type RemoteSource = "web" | "feishu";
+export type RemoteSource = "web" | "feishu" | "wechat";
+
+// Called inside the claim transaction. A local Claude turn may have been
+// delivered to several channels, but can only be resumed from one copy.
+export function supersedeLocalNotices(session: string, turn: string) {
+  const db = getDb();
+  db.prepare(
+    "UPDATE feishu_resume_notices SET status='superseded',card=NULL WHERE session=? AND turn=? AND status IN ('pending','sending')",
+  ).run(session, turn);
+  db.prepare(
+    "UPDATE wechat_notices SET status='superseded' WHERE session=? AND turn=? AND status IN ('pending','sending')",
+  ).run(session, turn);
+}
+
 export type RemoteThreadStatus =
   | "pending"
   | "queued"
@@ -305,7 +318,7 @@ export const findLatestRemoteThreadForSource = (opts: {
     args.push(opts.sourceThreadId);
   }
   if (opts.sourceBotId) {
-    filters.push("(sourceBotId = ? OR sourceBotId IS NULL)");
+    filters.push("sourceBotId = ?");
     args.push(opts.sourceBotId);
   }
   if (opts.sourceUserId) {
@@ -478,7 +491,7 @@ export const findRemoteMessageBySource = (opts: {
     .prepare(
       `SELECT * FROM remote_messages
        WHERE source = ? AND sourceMessageId = ? AND direction = ?
-         AND (? IS NULL OR sourceBotId = ? OR sourceBotId IS NULL)
+         AND (? IS NULL OR sourceBotId = ?)
        ORDER BY createdAt DESC LIMIT 1`,
     )
     .get(opts.source, opts.sourceMessageId, opts.direction, opts.sourceBotId ?? null, opts.sourceBotId ?? null) as

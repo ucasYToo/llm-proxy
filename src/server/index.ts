@@ -1,3 +1,5 @@
+import { setupWechatRoutes } from "./wechat-routes";
+import { startWechat, stopWechat } from "../remote/wechat";
 import { setupManagementRoutes } from "./management-routes";
 import { startUpdates, stopUpdates } from "../lib/updates";
 import { startRawCapture, stopRawCapture } from "../lib/raw-capture";
@@ -34,6 +36,7 @@ const registerCleanupOnce = (): void => {
     stopRawCapture();
     caffeinate.stop();
     stopFeishuRemoteBridge();
+    stopWechat();
     stopCodexTraceMaintenance();
     try {
       stopCodexTraceCapture({ onlyIfOwned: true });
@@ -50,6 +53,7 @@ const registerCleanupOnce = (): void => {
     const deadline=setTimeout(()=>process.exit(0),5000);
     deadline.unref();
     stopFeishuRemoteBridge();
+    stopWechat();
     try {
       await stopSuperAgent();
     } finally {
@@ -128,6 +132,7 @@ export const startServer = async (
 
   // 设置 API 路由
   setupManagementRoutes(app);
+  setupWechatRoutes(app);
   setupApiRoutes(app);
   setupRemoteRoutes(app);
   setupCodexRoutes(app);
@@ -181,6 +186,7 @@ export const startServer = async (
         startRawCapture();
         startUpdates(options.host);
         startFeishuRemoteBridge();
+        startWechat();
         resolve(server);
       } catch(error) {server.close();reject(error);}
     });

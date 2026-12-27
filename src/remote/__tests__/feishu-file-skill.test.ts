@@ -75,6 +75,9 @@ describe("feishu remote skill installer", () => {
     expect(fs.readFileSync(installed.skillPath ?? "", "utf-8")).toContain(
       FEISHU_REMOTE_SKILL_VERSION,
     );
+    expect(fs.readFileSync(installed.skillPath ?? "", "utf-8")).toContain(
+      "Feishu or Lark",
+    );
     expect(fs.readFileSync(installed.helperPath ?? "", "utf-8")).toContain(
       "/api/remote/feishu/send-file",
     );

@@ -16,6 +16,7 @@ export type {
   RemoteBridgeFeishuBotConfig,
   RemoteBridgeFeishuConfig,
   RemoteBridgeConfig,
+  WechatAccountConfig,
   BudgetConfig,
   Config,
 } from "./config";

@@ -8,6 +8,7 @@ import type { Client } from "@larksuiteoapi/node-sdk";
 import { readConfig } from "../config/store";
 import { assertAllowedCwd } from "./service";
 import type { RemoteBridgeFeishuBotConfig } from "../interfaces";
+import { tr } from "../lib/locale";
 
 type BotConfig = RemoteBridgeFeishuBotConfig & { id: string; appId: string };
 type BotRuntime = {
@@ -56,9 +57,15 @@ function workspaces(): Workspace[] {
   });
 }
 
+// SuperAgent uses appId as an internal owner and message deduplication key.
+// Only the host's SDK client uses the actual, unmodified application ID.
+function appIdentity(bot: BotConfig) {
+  return bot.platform === "lark" ? "lark-" + bot.appId : bot.appId;
+}
+
 function workspaceId(bot: BotConfig) {
   const digest = createHash("sha256")
-    .update(bot.appId + "\n" + fs.realpathSync(bot.defaultCwd!))
+    .update(appIdentity(bot) + "\n" + fs.realpathSync(bot.defaultCwd!))
     .digest("hex")
     .slice(0, 12);
   return bot.id + "-" + digest;
@@ -70,13 +77,15 @@ async function deliver(envelope: Delivery) {
   const runtime = lookup(target.botId);
   if (
     !runtime ||
-    runtime.bot.appId !== target.appId ||
+    appIdentity(runtime.bot) !== target.appId ||
     runtime.bot.handler !== "superagent" ||
+    !runtime.bot.defaultCwd ||
+    workspaceId(runtime.bot) !== envelope.route.scope.workspaceId ||
     !runtime.bot.allowedUserIds?.some(
       (id) => target.appId + ":" + id === envelope.route.scope.ownerId,
     )
   ) {
-    throw Error("原机器人的 SuperAgent 授权已变更");
+    throw Error(tr("原机器人的 SuperAgent 授权已变更", "SuperAgent access for the original bot has changed."));
   }
   const { sendFeishu } = loadSuperAgent();
   // The adapter uses only public IM methods, shared across compatible Feishu SDK versions.
@@ -133,7 +142,7 @@ export async function acceptSuperAgentMessage(
   if (!bot.defaultCwd) return;
   const config: Bot = {
     id: bot.id,
-    appId: bot.appId,
+    appId: appIdentity(bot),
     workspaceId: workspaceId(bot),
     allowedOpenIds: bot.allowedUserIds ?? [],
   };
@@ -169,7 +178,7 @@ export function mountSuperAgent(app: Express, authorize: RequestHandler) {
   app.use("/superagent", async (req, res, next) => {
     if (!workspaces().length) {
       res.status(403).json({
-        error: "请先配置启用 SuperAgent 的飞书机器人和工作区",
+        error: tr("请先配置启用 SuperAgent 的飞书或 Lark 机器人和工作区", "Configure a Feishu or Lark bot with SuperAgent and a workspace first."),
       });
       return;
     }
@@ -192,7 +201,7 @@ export function mountSuperAgent(app: Express, authorize: RequestHandler) {
                 bot.allowedOpenIds.includes(openId),
             );
             if (!authorized || !current)
-              throw Error("测试接收人未获此机器人的授权");
+              throw Error(tr("测试接收人未获此机器人的授权", "This bot has not authorized the test recipient."));
             const { sendFeishuTest } = loadSuperAgent();
             await sendFeishuTest(current.client, openId);
           },

@@ -1,7 +1,10 @@
 import * as crypto from "crypto";
+import { isPlatformWebhookUrl, type FeishuPlatform } from "../remote/feishu/platform";
+import { tr } from "../lib/locale";
 
 /**
- * 飞书自定义机器人推送。
+ * Feishu and Lark custom bot webhook signing.
+ * https://open.larksuite.com/document/ukTMukTMukTM/ucTM5YjL3ETO24yNxkjN?lang=en-US
  * 参考：https://open.feishu.cn/document/ukTMukTMukTM/ucTM5YjL3ETO24yNxkjN
  *
  * 签名校验流程：
@@ -30,9 +33,10 @@ export const sendFeishuText = async (
   webhookUrl: string,
   secret: string,
   text: string,
+  platform: FeishuPlatform = "feishu",
 ): Promise<FeishuResult> => {
-  if (!webhookUrl) {
-    return { ok: false, error: "webhookUrl 未配置" };
+  if (!isPlatformWebhookUrl(webhookUrl, platform)) {
+    return { ok: false, error: tr("请填写对应平台的 webhook URL", "Enter a webhook URL for the selected platform.") };
   }
   try {
     const body: Record<string, unknown> = {
@@ -46,6 +50,7 @@ export const sendFeishuText = async (
     }
     const res = await fetch(webhookUrl, {
       method: "POST",
+      redirect: "error",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
@@ -60,7 +65,7 @@ export const sendFeishuText = async (
       };
     }
     return { ok: true };
-  } catch (err) {
-    return { ok: false, error: String(err) };
+  } catch {
+    return { ok: false, error: tr("Webhook 请求失败", "Webhook request failed.") };
   }
 };

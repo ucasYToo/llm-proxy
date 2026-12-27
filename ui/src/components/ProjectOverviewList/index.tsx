@@ -1,3 +1,4 @@
+import { t as uiText } from "../../i18n";
 import styles from "./index.module.css";
 
 export const PROJECT_CARD_LIMIT = 4;
@@ -20,10 +21,10 @@ function relativeTime(timestamp: string) {
     Math.floor((Date.now() - Date.parse(timestamp)) / 60000),
   );
   if (!Number.isFinite(minutes)) return "—";
-  if (!minutes) return "刚刚";
-  if (minutes < 60) return minutes + " 分钟前";
-  if (minutes < 1440) return Math.floor(minutes / 60) + " 小时前";
-  return Math.floor(minutes / 1440) + " 天前";
+  if (!minutes) return uiText("刚刚");
+  if (minutes < 60) return minutes + uiText(" 分钟前");
+  if (minutes < 1440) return Math.floor(minutes / 60) + uiText(" 小时前");
+  return Math.floor(minutes / 1440) + uiText(" 天前");
 }
 
 export function ProjectOverviewList({ rows }: { rows: ProjectOverviewRow[] }) {
@@ -42,7 +43,7 @@ export function ProjectOverviewList({ rows }: { rows: ProjectOverviewRow[] }) {
               <small>{row.event}</small>
             </span>
             <small>
-              {row.sessions} 会话 · {row.events} 条
+              {row.sessions} {uiText("会话 ·")} {row.events} {uiText("条")}
             </small>
             <time dateTime={row.lastEventAt}>
               {relativeTime(row.lastEventAt)}
@@ -50,7 +51,7 @@ export function ProjectOverviewList({ rows }: { rows: ProjectOverviewRow[] }) {
           </button>
           {row.startRemote && (
             <button className="btnGhost btnSm" onClick={row.startRemote}>
-              新建远程对话
+              {uiText("新建远程对话")}
             </button>
           )}
         </li>

@@ -1,3 +1,4 @@
+import { t as uiText, formatText } from "../../lib/messages";
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
@@ -10,19 +11,19 @@ import { startServer } from "../../server";
 export const startCommand = (program: Command) => {
   program
     .command("start")
-    .description("启动代理服务器，默认在后台运行")
-    .option("-p, --port <number>", "监听端口", "1998")
-    .option("--host <address>", "绑定地址", "localhost")
-    .option("--background", "在后台运行，服务就绪后返回（默认）")
-    .option("--foreground", "在前台运行，在当前终端查看日志")
-    .option("--check", "静默确保后台服务正在运行")
-    .option("--ui", "启用 Web UI (服务静态构建文件)")
-    .option("--no-statusbar", "禁用 macOS 状态栏应用")
-    .option("--verbose", "输出详细端点信息和请求访问日志")
+    .description(uiText("启动代理服务器，默认在后台运行"))
+    .option("-p, --port <number>", uiText("监听端口"), "1998")
+    .option("--host <address>", uiText("绑定地址"), "localhost")
+    .option("--background", uiText("在后台运行，服务就绪后返回（默认）"))
+    .option("--foreground", uiText("在前台运行，在当前终端查看日志"))
+    .option("--check", uiText("静默确保后台服务正在运行"))
+    .option("--ui", uiText("启用 Web UI (服务静态构建文件)"))
+    .option("--no-statusbar", uiText("禁用 macOS 状态栏应用"))
+    .option("--verbose", uiText("输出详细端点信息和请求访问日志"))
     .action(async (options: { port: string; host: string; ui: boolean; statusbar: boolean; verbose?: boolean; background?: boolean; foreground?: boolean; check?: boolean }) => {
       const port = Number(options.port);
-      if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('端口无效');
-      if (options.foreground && (options.background || options.check)) throw new Error('启动模式冲突');
+      if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(uiText("端口无效"));
+      if (options.foreground && (options.background || options.check)) throw new Error(uiText("启动模式冲突"));
       const host = options.host;
       const ui = options.ui || true;
       const verbose = Boolean(options.verbose || process.env.CLAUDE_PROXY_VERBOSE === "1");
@@ -35,11 +36,11 @@ export const startCommand = (program: Command) => {
         const started = await ensureBackground(host, port, verbose, options.statusbar && !options.check);
         if (!options.check) {
           if (started && options.statusbar && process.platform === "darwin") launchStatusBarApp(port);
-          console.log((started ? "后台服务已启动 " : "服务已在运行 ") + baseUrl);
+          console.log((started ? uiText("后台服务已启动 ") : uiText("服务已在运行 ")) + baseUrl);
         }
         return;
       }
-      const spinner = ora("启动代理服务器...").start();
+      const spinner = ora(uiText("启动代理服务器...")).start();
 
       try {
         await startServer({ port, host, serveUI: ui, verbose });
@@ -50,37 +51,37 @@ export const startCommand = (program: Command) => {
               ? "unsupported"
               : "disabled";
 
-        spinner.succeed(chalk.green("代理服务器已启动!"));
+        spinner.succeed(chalk.green(uiText("代理服务器已启动!")));
 
-        console.log(`  地址: ${chalk.cyan(baseUrl)}`);
+        console.log(formatText("  地址: {0}", chalk.cyan(baseUrl)));
         if (ui) {
           console.log(`  UI:   ${chalk.cyan(baseUrl)}`);
         }
-        console.log(`  代理: ${chalk.cyan(`${baseUrl}/proxy/*`)}`);
+        console.log(formatText("  代理: {0}", chalk.cyan(`${baseUrl}/proxy/*`)));
         if (statusbarState === "started") {
-          console.log(`  状态栏: ${chalk.green("已启动")}`);
+          console.log(formatText("  状态栏: {0}", chalk.green(uiText("已启动"))));
         } else if (verbose && statusbarState === "missing") {
-          console.log(chalk.dim("  状态栏: 未找到可执行文件，已跳过"));
+          console.log(chalk.dim(uiText("  状态栏: 未找到可执行文件，已跳过")));
         }
         console.log(
           chalk.dim(
-            `  日志: ${verbose ? "详细请求日志已启用" : "仅显示 4xx/5xx（--verbose 查看全部请求）"}`,
+            formatText("  日志: {0}", verbose ? uiText("详细请求日志已启用") : uiText("仅显示 4xx/5xx（--verbose 查看全部请求）")),
           ),
         );
 
         if (verbose) {
-          console.log("\n可用端点:");
-          console.log(`  GET  /api/query?type=config  - 查询配置`);
-          console.log(`  GET  /api/query?type=logs    - 查询日志`);
-          console.log(`  POST /api/set                 - 修改配置`);
-          console.log(`  ALL  /proxy/*                 - 代理请求`);
+          console.log(uiText("\n可用端点:"));
+          console.log(uiText("  GET  /api/query?type=config  - 查询配置"));
+          console.log(uiText("  GET  /api/query?type=logs    - 查询日志"));
+          console.log(uiText("  POST /api/set                 - 修改配置"));
+          console.log(uiText("  ALL  /proxy/*                 - 代理请求"));
         }
 
-        console.log(chalk.dim("\n按 Ctrl+C 停止服务器"));
+        console.log(chalk.dim(uiText("\n按 Ctrl+C 停止服务器")));
 
 
       } catch (error) {
-        spinner.fail(chalk.red("启动失败"));
+        spinner.fail(chalk.red(uiText("启动失败")));
         console.error(error);
         process.exit(1);
       }

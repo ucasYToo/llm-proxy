@@ -1,3 +1,4 @@
+import { locale, t as uiText, formatText } from "../../i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Config, LogEntry } from "../../lib/api";
 import { clearLogs, queryLogs } from "../../lib/api";
@@ -209,7 +210,7 @@ const LogsTab = ({ config }: LogsTabProps) => {
   }, [logs]);
 
   const handleClear = async () => {
-    if (!confirm("确认清空所有日志？")) return;
+    if (!confirm(uiText("确认清空所有日志？"))) return;
     await clearLogs();
     setLogs([]);
     setTotal(0);
@@ -222,43 +223,43 @@ const LogsTab = ({ config }: LogsTabProps) => {
         return (
           <span
             className={`${styles.statusBadge} ${styles.pending}`}
-            title="请求已发送，等待响应"
+            title={uiText("请求已发送，等待响应")}
           >
-            请求中
+            {uiText("请求中")}
           </span>
         );
       case "streaming":
         return (
           <span
             className={`${styles.statusBadge} ${styles.streaming}`}
-            title="正在接收流式响应"
+            title={uiText("正在接收流式响应")}
           >
-            流式中
+            {uiText("流式中")}
           </span>
         );
       case "completed":
         return (
           <span
             className={`${styles.statusBadge} ${styles.completed}`}
-            title="请求已完成"
+            title={uiText("请求已完成")}
           >
-            完成
+            {uiText("完成")}
           </span>
         );
       case "error":
         return (
           <span
             className={`${styles.statusBadge} ${styles.error}`}
-            title="请求出错"
+            title={uiText("请求出错")}
           >
-            错误
+            {uiText("错误")}
           </span>
         );
       default:
         return (
           <span
             className={`${styles.statusBadge} ${styles.unknown}`}
-            title="状态未知"
+            title={uiText("状态未知")}
           >
             -
           </span>
@@ -276,7 +277,7 @@ const LogsTab = ({ config }: LogsTabProps) => {
             setOffset(0);
           }}
         >
-          <option value="">全部目标</option>
+          <option value="">{uiText("全部目标")}</option>
           {config.targets.map((t) => (
             <option key={t.id} value={t.id}>
               {t.name}
@@ -284,39 +285,39 @@ const LogsTab = ({ config }: LogsTabProps) => {
           ))}
         </select>
 
-        <select aria-label="采集来源" value={source} onChange={e=>{setSource(e.target.value);setOffset(0);}}>
-          <option value="">全部来源</option><option value="proxy">代理</option><option value="file">文件读取</option>
+        <select aria-label={uiText("采集来源")} value={source} onChange={e=>{setSource(e.target.value);setOffset(0);}}>
+          <option value="">{uiText("全部来源")}</option><option value="proxy">{uiText("代理")}</option><option value="file">{uiText("文件读取")}</option>
         </select>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
         >
-          <option value="all">全部状态</option>
-          <option value="pending">请求中</option>
-          <option value="streaming">流式接收</option>
-          <option value="completed">已完成</option>
-          <option value="success">成功 (2xx)</option>
-          <option value="error">错误</option>
+          <option value="all">{uiText("全部状态")}</option>
+          <option value="pending">{uiText("请求中")}</option>
+          <option value="streaming">{uiText("流式接收")}</option>
+          <option value="completed">{uiText("已完成")}</option>
+          <option value="success">{uiText("成功 (2xx)")}</option>
+          <option value="error">{uiText("错误")}</option>
         </select>
 
         <select
           value={methodFilter}
           onChange={(e) => setMethodFilter(e.target.value as MethodFilter)}
         >
-          <option value="all">全部方法</option>
+          <option value="all">{uiText("全部方法")}</option>
           <option value="POST">POST</option>
           <option value="GET">GET</option>
           <option value="PUT">PUT</option>
           <option value="DELETE">DELETE</option>
-          <option value="other">其他</option>
+          <option value="other">{uiText("其他")}</option>
         </select>
 
         <select
           value={durationFilter}
           onChange={(e) => setDurationFilter(e.target.value as DurationFilter)}
         >
-          <option value="all">全部耗时</option>
-          <option value="slow">慢请求 (&gt;3s)</option>
+          <option value="all">{uiText("全部耗时")}</option>
+          <option value="slow">{uiText("慢请求 (>3s)")}</option>
         </select>
 
         {availableCwds.length > 1 && (
@@ -324,7 +325,7 @@ const LogsTab = ({ config }: LogsTabProps) => {
             value={cwdFilter}
             onChange={(e) => setCwdFilter(e.target.value)}
           >
-            <option value="">全部项目</option>
+            <option value="">{uiText("全部项目")}</option>
             {availableCwds.map((cwd) => (
               <option key={cwd} value={cwd}>{cwd}</option>
             ))}
@@ -335,14 +336,14 @@ const LogsTab = ({ config }: LogsTabProps) => {
           <button
             className={`${styles.densityBtn} ${density === "compact" ? styles.active : ""}`}
             onClick={() => setDensity("compact")}
-            title="紧凑"
+            title={uiText("紧凑")}
           >
             ≡{" "}
           </button>
           <button
             className={`${styles.densityBtn} ${density === "comfortable" ? styles.active : ""}`}
             onClick={() => setDensity("comfortable")}
-            title="舒适"
+            title={uiText("舒适")}
           >
             ☰{" "}
           </button>
@@ -353,7 +354,7 @@ const LogsTab = ({ config }: LogsTabProps) => {
           onClick={() => void fetchLogs(true)}
           disabled={isRefreshing}
         >
-          {isRefreshing ? "\u27f3" : "\u5237\u65b0"}
+          {isRefreshing ? "\u27f3" : uiText("刷新", "Refresh")}
         </button>
 
         <label className={styles.autoRefreshLabel}>
@@ -362,11 +363,11 @@ const LogsTab = ({ config }: LogsTabProps) => {
             checked={autoRefresh}
             onChange={(e) => setAutoRefresh(e.target.checked)}
           />
-          <span>自动刷新</span>
+          <span>{uiText("自动刷新")}</span>
           {autoRefresh && (
             <span
               className={styles.refreshIndicator}
-              title={`最后更新: ${lastRefresh.toLocaleTimeString()}`}
+              title={formatText("最后更新: {0}", lastRefresh.toLocaleTimeString(locale))}
             >
               ●
             </span>
@@ -374,9 +375,9 @@ const LogsTab = ({ config }: LogsTabProps) => {
         </label>
 
         <span style={{ marginLeft: "auto", color: "#9ca3af", fontSize: 12 }}>
-          共 {total} 条
+          {formatText("共 {0} 条", total)}
           {filteredLogs.length !== logs.length &&
-            ` (筛选后 ${filteredLogs.length} 条)`}
+            formatText(" (筛选后 {0} 条)", filteredLogs.length)}
         </span>
 
         {totalPages > 1 && (
@@ -386,7 +387,7 @@ const LogsTab = ({ config }: LogsTabProps) => {
               disabled={currentPage === 1}
               onClick={() => setOffset(Math.max(0, offset - limit))}
             >
-              上一页
+              {uiText("上一页")}
             </button>
             <select
               className={styles.pageSelect}
@@ -395,7 +396,7 @@ const LogsTab = ({ config }: LogsTabProps) => {
             >
               {Array.from({ length: totalPages }, (_, i) => (
                 <option key={i + 1} value={i + 1}>
-                  第 {i + 1} 页
+                  {formatText("第 {0} 页", i + 1)}
                 </option>
               ))}
             </select>
@@ -404,12 +405,12 @@ const LogsTab = ({ config }: LogsTabProps) => {
               disabled={currentPage === totalPages}
               onClick={() => setOffset(offset + limit)}
             >
-              下一页
+              {uiText("下一页")}
             </button>
           </div>
         )}
         <button className="btnDanger btnSm" onClick={handleClear}>
-          清空
+          {uiText("清空")}
         </button>
       </div>
 
@@ -418,19 +419,19 @@ const LogsTab = ({ config }: LogsTabProps) => {
           className={`${styles.agentChip}${selectedAgentChip === "all" ? ` ${styles.agentChipActive}` : ""}`}
           onClick={() => setSelectedAgentChip("all")}
         >
-          全部
+          {uiText("全部")}
         </button>
         <button
           className={`${styles.agentChip}${selectedAgentChip === "main" ? ` ${styles.agentChipActive}` : ""}`}
           onClick={() => setSelectedAgentChip("main")}
         >
-          主Agent
+          {uiText("主Agent")}
         </button>
         <button
           className={`${styles.agentChip}${selectedAgentChip === "subagent" ? ` ${styles.agentChipActive}` : ""}`}
           onClick={() => setSelectedAgentChip("subagent")}
         >
-          子Agent
+          {uiText("子Agent")}
         </button>
         {agentChips.length > 0 && <span className={styles.agentChipDivider} />}
         {agentChips.map((chip) => (
@@ -446,9 +447,9 @@ const LogsTab = ({ config }: LogsTabProps) => {
       </div>
 
       {logs.length === 0 ? (
-        <p className="empty">暂无日志</p>
+        <p className="empty">{uiText("暂无日志")}</p>
       ) : filteredLogs.length === 0 ? (
-        <p className="empty">没有符合筛选条件的日志</p>
+        <p className="empty">{uiText("没有符合筛选条件的日志")}</p>
       ) : (
         <>
           <div className={styles.logTableWrap}>
@@ -457,17 +458,17 @@ const LogsTab = ({ config }: LogsTabProps) => {
             >
               <thead>
                 <tr>
-                  <th style={{ width: 100 }}>时间</th>
-                  <th style={{ width: 80 }}>目标</th>
-                  <th style={{ width: 90 }}>项目</th>
+                  <th style={{ width: 100 }}>{uiText("时间")}</th>
+                  <th style={{ width: 80 }}>{uiText("目标")}</th>
+                  <th style={{ width: 90 }}>{uiText("项目")}</th>
                   <th style={{ width: 60 }}>Agent</th>
-                  <th style={{ width: 60 }}>方法</th>
-                  <th style={{ minWidth: 200 }}>最后消息 / 响应</th>
+                  <th style={{ width: 60 }}>{uiText("方法")}</th>
+                  <th style={{ minWidth: 200 }}>{uiText("最后消息 / 响应")}</th>
                   <th style={{ width: 70 }}>HTTP</th>
-                  <th style={{ width: 60 }}>状态</th>
+                  <th style={{ width: 60 }}>{uiText("状态")}</th>
                   <th style={{ width: 100 }}>Token</th>
-                  <th style={{ width: 80 }}>耗时</th>
-                  <th style={{ width: 70 }}>首包</th>
+                  <th style={{ width: 80 }}>{uiText("耗时")}</th>
+                  <th style={{ width: 70 }}>{uiText("首包")}</th>
                   <th style={{ width: 80 }}>TPS</th>
                 </tr>
               </thead>
@@ -493,7 +494,7 @@ const LogsTab = ({ config }: LogsTabProps) => {
                     >
                       <td
                         className={styles.timeCell}
-                        title={new Date(log.timestamp).toLocaleString()}
+                        title={new Date(log.timestamp).toLocaleString(locale)}
                       >
                         {formatTime(log.timestamp)}
                       </td>
@@ -504,9 +505,9 @@ const LogsTab = ({ config }: LogsTabProps) => {
                       <td style={{ fontSize: 11 }}>
                         {log.agentId ? (
                           <span className={styles.statusBadge} style={{ background: "rgba(99,102,241,0.12)", color: "#6366f1" }}
-                            title={log.agentId}>{log.agentType ?? "子"}</span>
+                            title={log.agentId}>{log.agentType ?? uiText("子")}</span>
                         ) : (
-                          <span style={{ color: "#9ca3af" }}>主</span>
+                          <span style={{ color: "#9ca3af" }}>{uiText("主")}</span>
                         )}
                       </td>
                       <td>
@@ -515,7 +516,7 @@ const LogsTab = ({ config }: LogsTabProps) => {
                       <td style={{ maxWidth: 500 }}>
                         {requestLines.length > 0 && (
                           <div className={styles.logPreviewRow}>
-                            <div className={styles.logPreviewLabel}>请求</div>
+                            <div className={styles.logPreviewLabel}>{uiText("请求")}</div>
                             <div className={styles.logPreviewContent}>
                               {requestLines.map((line, idx) => (
                                 <div
@@ -536,7 +537,7 @@ const LogsTab = ({ config }: LogsTabProps) => {
                               marginTop: requestLines.length > 0 ? 4 : 0,
                             }}
                           >
-                            <div className={styles.logPreviewLabel}>响应</div>
+                            <div className={styles.logPreviewLabel}>{uiText("响应")}</div>
                             <div className={styles.logPreviewContent}>
                               {responseLines.map((line, idx) => (
                                 <div
@@ -568,10 +569,10 @@ const LogsTab = ({ config }: LogsTabProps) => {
                         {log.tokenUsage ? (
                           <span
                             title={[
-                              `输入: ${log.tokenUsage.inputTokens ?? "-"}`,
-                              `输出: ${log.tokenUsage.outputTokens ?? "-"}`,
+                              formatText("输入: {0}", log.tokenUsage.inputTokens ?? "-"),
+                              formatText("输出: {0}", log.tokenUsage.outputTokens ?? "-"),
                               log.tokenUsage.totalTokens != null
-                                ? `总计: ${log.tokenUsage.totalTokens}`
+                                ? formatText("总计: {0}", log.tokenUsage.totalTokens)
                                 : null,
                             ]
                               .filter(Boolean)
@@ -625,8 +626,7 @@ const LogsTab = ({ config }: LogsTabProps) => {
                 fontSize: 12,
               }}
             >
-              第 {currentPage} / {totalPages} 页，显示 {offset + 1}–
-              {Math.min(offset + limit, total)} 条，共 {total} 条
+              {formatText("第 {0} / {1} 页，显示 {2}–{3} 条，共 {4} 条", currentPage, totalPages, offset + 1, Math.min(offset + limit, total), total)}
             </div>
           )}
         </>

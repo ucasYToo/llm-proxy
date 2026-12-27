@@ -1,3 +1,5 @@
+import { tr } from "../lib/locale";
+import { platforms, isPlatformWebhookUrl } from "../remote/feishu/platform";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
@@ -18,7 +20,7 @@ const CONFIG_PATH = path.join(CONFIG_DIR, "config.json");
 
 const DEFAULT_CHANNEL: Channel = {
   id: "default",
-  name: "默认通道",
+  name: tr("默认通道", "Default channel"),
   activeTarget: "",
 };
 
@@ -96,6 +98,8 @@ const migrateNotifications = (
 
   const migrated: NotificationSettings = {
     macos: { enabled: anyOn, events },
+    feishu: n.feishu,
+    lark: n.lark,
   };
   if (n.dingtalk) {
     migrated.dingtalk = {
@@ -128,7 +132,8 @@ const normalizeFeishuBots = (
         ? [
             {
               id: "default",
-              name: "默认机器人",
+              platform: raw.platform,
+              name: tr("默认机器人", "Default bot"),
               enabled: true,
               defaultCwd: fallbackDefaultCwd,
               appId: raw?.appId,
@@ -149,7 +154,7 @@ const normalizeFeishuBots = (
     return {
       ...bot,
       id,
-      name: bot.name?.trim() || (index === 0 ? "默认机器人" : `机器人 ${index + 1}`),
+      name: bot.name?.trim() || (index === 0 ? tr("默认机器人", "Default bot") : tr("机器人", "Bot") + " " + (index + 1)),
       enabled: bot.enabled ?? true,
       defaultCwd: bot.defaultCwd ?? fallbackDefaultCwd,
       appId: bot.appId ?? "",
@@ -158,7 +163,7 @@ const normalizeFeishuBots = (
       verificationToken: bot.verificationToken ?? "",
       allowedUserIds: Array.isArray(bot.allowedUserIds)
         ? bot.allowedUserIds
-        : Array.isArray(raw?.allowedUserIds)
+        : (bot.platform ?? "feishu") === (raw?.platform ?? "feishu") && Array.isArray(raw?.allowedUserIds)
           ? raw.allowedUserIds
           : [],
       progressCard: {
@@ -239,10 +244,15 @@ export const readConfig = (): Config => {
       !parsed.remoteBridge.feishu ||
       !Array.isArray(parsed.remoteBridge.feishu.bots);
 
-    const upgradeResume = !merged.notifications?.feishu?.delivery && merged.remoteBridge?.feishu?.bots?.some(bot=>bot.enabled!==false && bot.handler!=="superagent" && bot.localResume?.enabled);
-    if(upgradeResume){
-      const feishu=merged.notifications?.feishu;
-      merged.notifications={...merged.notifications,feishu:{...feishu,enabled:true,delivery:"app",events:{...feishu?.events,stop:true}}};
+    const upgradeResume = !merged.notifications?.feishu?.delivery &&
+      merged.remoteBridge?.feishu?.bots?.some(bot => bot.platform !== "lark" &&
+        bot.enabled !== false && bot.handler !== "superagent" && bot.localResume?.enabled);
+    if (upgradeResume) {
+      const feishu = merged.notifications?.feishu;
+      merged.notifications = {
+        ...merged.notifications,
+        feishu: { ...feishu, enabled: true, delivery: "app", events: { ...feishu?.events, stop: true } },
+      };
     }
     if (changed || remoteChanged || upgradeResume) {
       writeConfig(merged);
@@ -409,7 +419,7 @@ const validateEvents = (value: unknown, pathPrefix: string): string | null => {
   );
 };
 
-const validateNotifications = (value: unknown, pathPrefix: string): string | null => {
+export const validateNotifications = (value: unknown, pathPrefix: string): string | null => {
   if (value === undefined) return null;
   if (!isRecord(value)) return `${pathPrefix} must be an object`;
   const deprecatedError = validateBooleanFields(
@@ -419,11 +429,20 @@ const validateNotifications = (value: unknown, pathPrefix: string): string | nul
   );
   if (deprecatedError) return deprecatedError;
 
-  for (const channel of ["macos", "dingtalk", "feishu"] as const) {
+  for (const channel of ["macos", "dingtalk", ...platforms] as const) {
     const rawChannel = value[channel];
     if (rawChannel === undefined) continue;
     if (!isRecord(rawChannel)) return `${pathPrefix}.${channel} must be an object`;
-    if(channel==="feishu" && rawChannel.delivery!==undefined && (pathPrefix!=="config.notifications" || !["webhook","app"].includes(String(rawChannel.delivery)))) return pathPrefix+".feishu.delivery 无效";
+    if (channel === "feishu" || channel === "lark") {
+      if (rawChannel.delivery !== undefined && (pathPrefix !== "config.notifications" ||
+          (rawChannel.delivery !== "webhook" && rawChannel.delivery !== "app"))) {
+        return `${pathPrefix}.${channel}.delivery is invalid`;
+      }
+      if (typeof rawChannel.webhookUrl === "string" && rawChannel.webhookUrl &&
+          !isPlatformWebhookUrl(rawChannel.webhookUrl, channel)) {
+        return `${pathPrefix}.${channel}.webhookUrl is invalid`;
+      }
+    }
     const enabledError = validateBooleanFields(
       rawChannel,
       ["enabled"],
@@ -437,7 +456,7 @@ const validateNotifications = (value: unknown, pathPrefix: string): string | nul
     if (eventsError) return eventsError;
     const credentialFields = channel === "dingtalk"
       ? ["accessToken", "secret"]
-      : channel === "feishu"
+      : channel === "feishu" || channel === "lark"
         ? ["webhookUrl", "secret"]
         : [];
     const credentialError = validateStringFields(
@@ -462,6 +481,9 @@ const validateProgressCard = (value: unknown, pathPrefix: string): string | null
 
 const validateRemoteBot = (value: unknown, pathPrefix: string): string | null => {
   if (!isRecord(value)) return `${pathPrefix} must be an object`;
+  if (value.platform !== undefined && value.platform !== "feishu" && value.platform !== "lark") {
+    return `${pathPrefix}.platform is invalid`;
+  }
   if(value.notificationOnly!==undefined && typeof value.notificationOnly!=="boolean") return pathPrefix+".notificationOnly 无效";
   if (value.handler !== undefined && value.handler !== "bridge" && value.handler !== "superagent") {
     return `${pathPrefix}.handler must be bridge or superagent`;
@@ -549,6 +571,10 @@ export const validateRemoteBridge = (value: unknown): string | null => {
   }
   if (value.feishu !== undefined) {
     if (!isRecord(value.feishu)) return "config.remoteBridge.feishu must be an object";
+    const platform = value.feishu.platform;
+    if (platform !== undefined && platform !== "feishu" && platform !== "lark") {
+      return "config.remoteBridge.feishu.platform is invalid";
+    }
     const feishuBooleanError = validateBooleanFields(
       value.feishu,
       ["enabled"],
@@ -584,21 +610,32 @@ export const validateRemoteBridge = (value: unknown): string | null => {
         return "config.remoteBridge.feishu.bots must be an array";
       }
       const projects = new Set<string>();
-      let hasDefault = false;
+      const defaults = new Set<string>();
+      const ids = new Set<string>();
+      const applications = new Set<string>();
       for (const [index, bot] of value.feishu.bots.entries()) {
         const botError = validateRemoteBot(
           bot,
           `config.remoteBridge.feishu.bots[${index}]`,
         );
         if (botError) return botError;
-        const resume=(bot as RemoteBridgeFeishuBotConfig).localResume;
+        const { platform = "feishu", localResume: resume, appId, id } = bot as RemoteBridgeFeishuBotConfig;
+        if (id) {
+          if (!/^[a-zA-Z0-9_-]+$/.test(id) || ids.has(id)) return "Invalid or duplicate bot ID";
+          ids.add(id);
+        }
+        if (appId?.trim()) {
+          const appKey = platform + ":" + appId.trim();
+          if (applications.has(appKey)) return "Duplicate application on this platform";
+          applications.add(appKey);
+        }
         if(resume?.enabled && bot.enabled!==false) {
           if(bot.handler==="superagent") return "本地会话续接需要选择 Remote Bridge 处理器";
           if(bot.allowedUserIds?.length && !bot.allowedUserIds.includes(resume.recipientOpenId)) return "续接接收人需要在机器人允许用户中";
-          if(resume.defaultBot && hasDefault) return "只能选择一个默认通知机器人";
-          hasDefault ||= !!resume.defaultBot;
+          if(resume.defaultBot && defaults.has(platform)) return "只能选择一个默认通知机器人";
+          if (resume.defaultBot) defaults.add(platform);
           for(const dir of resume.projects ?? []) {
-            const key=fs.existsSync(dir) ? fs.realpathSync(dir) : path.resolve(dir);
+            const key = platform + ":" + (fs.existsSync(dir) ? fs.realpathSync(dir) : path.resolve(dir));
             if(projects.has(key)) return "通知项目配置重复: "+dir;
             projects.add(key);
           }
@@ -618,6 +655,7 @@ export const sanitizeConfigForExport = (config: Config): Config => {
   // Strip remoteBridge authToken
   if (exported.remoteBridge) {
     delete exported.remoteBridge.authToken;
+    delete exported.remoteBridge.wechat;
   }
 
   // Clear target auth and credential-like header values. Empty values are restored
@@ -632,22 +670,19 @@ export const sanitizeConfigForExport = (config: Config): Config => {
   }
 
   // Strip notification credentials
-  if (exported.notifications?.dingtalk) {
-    delete exported.notifications.dingtalk.accessToken;
-    delete exported.notifications.dingtalk.secret;
-  }
-  if (exported.notifications?.feishu) {
-    delete exported.notifications.feishu.delivery;
-    delete exported.notifications.feishu.webhookUrl;
-    delete exported.notifications.feishu.secret;
-  }
-  if (exported.codexNotifications?.dingtalk) {
-    delete exported.codexNotifications.dingtalk.accessToken;
-    delete exported.codexNotifications.dingtalk.secret;
-  }
-  if (exported.codexNotifications?.feishu) {
-    delete exported.codexNotifications.feishu.webhookUrl;
-    delete exported.codexNotifications.feishu.secret;
+  for (const settings of [exported.notifications, exported.codexNotifications]) {
+    if (settings?.dingtalk) {
+      delete settings.dingtalk.accessToken;
+      delete settings.dingtalk.secret;
+    }
+    for (const platform of platforms) {
+      const channel = settings?.[platform];
+      if (channel) {
+        delete channel.delivery;
+        delete channel.webhookUrl;
+        delete channel.secret;
+      }
+    }
   }
 
   // Strip both legacy single-bot and current multi-bot Feishu credentials.
@@ -807,6 +842,9 @@ export const validateConfigImport = (value: unknown): string | null => {
     "config.codexNotifications",
   );
   if (codexNotificationsError) return codexNotificationsError;
+  if (isRecord(value.remoteBridge) && value.remoteBridge.wechat !== undefined) {
+    return "WeChat accounts must be paired locally";
+  }
   const remoteBridgeError = validateRemoteBridge(value.remoteBridge);
   if (remoteBridgeError) return remoteBridgeError;
   if (value.budget !== undefined) {
@@ -919,9 +957,12 @@ function mergeImportedRemoteBridge(
 ): RemoteBridgeConfig {
   const importedFeishu = imported.feishu;
   const currentFeishu = current?.feishu;
+  const sameLegacyApp = !!importedFeishu?.appId && importedFeishu.appId === currentFeishu?.appId &&
+    (importedFeishu.platform ?? "feishu") === (currentFeishu?.platform ?? "feishu");
   const currentBots = currentFeishu?.bots ?? [];
   const bots = importedFeishu?.bots?.map((bot) => {
-    const previous = bot.id && bot.appId ? currentBots.find(candidate => candidate.id === bot.id && candidate.appId === bot.appId) : undefined;
+    const previous = bot.id && bot.appId ? currentBots.find(candidate => candidate.id === bot.id && candidate.appId === bot.appId &&
+      (candidate.platform ?? "feishu") === (bot.platform ?? "feishu")) : undefined;
     return {
       ...previous,
       ...bot,
@@ -940,6 +981,7 @@ function mergeImportedRemoteBridge(
     ...(current ?? {}),
     ...imported,
     authToken: current?.authToken,
+    wechat: current?.wechat,
     web: {
       ...(current?.web ?? {}),
       ...(imported.web ?? {}),
@@ -948,21 +990,22 @@ function mergeImportedRemoteBridge(
       ? {
           ...(currentFeishu ?? {}),
           ...importedFeishu,
+          platform: importedFeishu.platform,
           appSecret: importedSecret(
             importedFeishu.appSecret,
-            importedFeishu.appId === currentFeishu?.appId
+            sameLegacyApp
               ? currentFeishu?.appSecret
               : undefined,
           ),
           encryptKey: importedSecret(
             importedFeishu.encryptKey,
-            importedFeishu.appId === currentFeishu?.appId
+            sameLegacyApp
               ? currentFeishu?.encryptKey
               : undefined,
           ),
           verificationToken: importedSecret(
             importedFeishu.verificationToken,
-            importedFeishu.appId === currentFeishu?.appId
+            sameLegacyApp
               ? currentFeishu?.verificationToken
               : undefined,
           ),
@@ -983,7 +1026,7 @@ function deepMergeNotifications(
   const result = { ...(current ?? {}), ...imported };
 
   // For each credential channel, merge but don't clear credentials
-  const channels = ["dingtalk", "feishu"] as const;
+  const channels = ["dingtalk", ...platforms] as const;
   for (const channel of channels) {
     const imp = imported[channel] as DingTalkConfig | FeishuConfig | undefined;
     if (!imp) continue;
@@ -992,16 +1035,19 @@ function deepMergeNotifications(
     const merged_channel: Record<string, unknown> = { ...curr, ...imp };
 
     // Pairing and the notification destination belong to this machine.
-    if(channel==="feishu") {
+    if (channel !== "dingtalk") {
       if(curr.delivery) merged_channel.delivery=curr.delivery;
       else delete merged_channel.delivery;
+    }
+    if ("webhookUrl" in imp && imp.webhookUrl && imp.webhookUrl !== curr.webhookUrl) {
+      delete merged_channel.secret;
     }
     // Only overwrite credentials if the imported value is not empty or masked.
     if ("accessToken" in imp) {
       merged_channel.accessToken = importedSecret(imp.accessToken, curr.accessToken);
     }
     if ("secret" in imp) {
-      merged_channel.secret = importedSecret(imp.secret, curr.secret);
+      merged_channel.secret = importedSecret(imp.secret, merged_channel.secret as string | undefined);
     }
     if ("webhookUrl" in imp) {
       merged_channel.webhookUrl = importedSecret(

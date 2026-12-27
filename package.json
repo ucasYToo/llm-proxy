@@ -1,7 +1,7 @@
 {
   "name": "llm-proxy-view",
-  "version": "3.1.0",
-  "description": "Claude Code 本地代理与会话看板，支持 Codex 轨迹、费用统计和飞书远程协作",
+  "version": "3.2.0",
+  "description": "Local Claude Code proxy and bilingual dashboard with Codex traces, cost tracking and remote chat via Feishu, Lark and WeChat",
   "bin": {
     "claude-proxy": "bin/cli.js",
     "claude-proxy-channel": "bin/channel.js"
@@ -21,6 +21,7 @@
     "dist",
     "bin",
     "ui-dist",
+    "README.en.md",
     "app/macos-status-bar/bin/StatusBarApp"
   ],
   "scripts": {
@@ -40,6 +41,8 @@
     "codex",
     "agent-tracing",
     "feishu",
+    "lark",
+    "wechat",
     "llm",
     "proxy",
     "cli",
@@ -79,6 +82,7 @@
     "claude-super-agent": "file:vendor/claude-super-agent-0.3.0.tgz",
     "jest": "^29.6.4",
     "prettier": "^3.0.2",
+    "qrcode.react": "^4.2.0",
     "timeout": "^0.2.1",
     "ts-jest": "^29.1.1",
     "tsx": "^4.0.0",

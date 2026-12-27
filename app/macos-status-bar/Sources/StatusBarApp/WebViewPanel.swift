@@ -13,7 +13,7 @@ final class WebViewPanel: NSView, WKNavigationDelegate, WKUIDelegate {
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
         webView = WKWebView(frame: frame, configuration: config)
 
-        placeholderLabel = NSTextField(labelWithString: "服务未运行")
+        placeholderLabel = NSTextField(labelWithString: localized("服务未运行", "Service offline"))
         placeholderLabel.font = .systemFont(ofSize: 14, weight: .medium)
         placeholderLabel.textColor = .secondaryLabelColor
         placeholderLabel.alignment = .center
@@ -79,6 +79,28 @@ final class WebViewPanel: NSView, WKNavigationDelegate, WKUIDelegate {
             NSWorkspace.shared.open(url)
         }
         return nil
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        runJavaScriptConfirmPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping (Bool) -> Void
+    ) {
+        guard frame.isMainFrame, let source = frame.request.url,
+              source.scheme == baseURL.scheme, source.host == baseURL.host,
+              source.port == baseURL.port, let window = webView.window else {
+            completionHandler(false)
+            return
+        }
+
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.addButton(withTitle: localized("取消", "Cancel"))
+        alert.addButton(withTitle: localized("确认", "Confirm"))
+        alert.beginSheetModal(for: window) { response in
+            completionHandler(response == .alertSecondButtonReturn)
+        }
     }
 
     private func showPlaceholder() {

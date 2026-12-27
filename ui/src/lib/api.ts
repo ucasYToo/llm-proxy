@@ -1,3 +1,4 @@
+import { t as uiText, errorText } from "../i18n";
 export type TargetAuthType = "bearer" | "x-api-key" | "custom";
 
 export interface TargetAuth {
@@ -97,6 +98,7 @@ export interface NotificationSettings {
   macos?: MacosNotifyConfig;
   dingtalk?: DingTalkConfig;
   feishu?: FeishuConfig;
+  lark?: FeishuConfig;
   /** @deprecated 老扁平字段，仅做兼容读取 */
   stop?: boolean;
   /** @deprecated */
@@ -119,7 +121,18 @@ export type RemoteBridgePermissionMode =
   | "plan";
 export type RemoteBridgeDeliveryMode = "cli" | "channel" | "auto";
 
+export interface WechatAccountConfig {
+  accountId: string;
+  ownerId: string;
+  name?: string;
+  enabled: boolean;
+  remote: boolean;
+  notifications: boolean;
+  defaultCwd?: string;
+}
+
 export interface RemoteBridgeConfig {
+  wechat?: { accounts?: WechatAccountConfig[] };
   enabled?: boolean;
   authToken?: string;
   web?: {
@@ -132,6 +145,7 @@ export interface RemoteBridgeConfig {
   permissionMode?: RemoteBridgePermissionMode;
   deliveryMode?: RemoteBridgeDeliveryMode;
   feishu?: {
+    platform?: "feishu" | "lark";
     enabled?: boolean;
     bots?: RemoteBridgeFeishuBotConfig[];
     appId?: string;
@@ -149,6 +163,7 @@ export interface RemoteBridgeConfig {
 }
 
 export interface RemoteBridgeFeishuBotConfig {
+  platform?: "feishu" | "lark";
   handler?: "bridge" | "superagent";
   notificationOnly?: boolean;
   localResume?: { enabled: boolean; recipientOpenId: string; defaultBot?: boolean; projects?: string[] };
@@ -267,13 +282,13 @@ export interface LogQueryParams {
 export async function serviceAction(action: string, input: Record<string,unknown> = {}) {
   const response = await fetch("/api/set",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...input})});
   const result=await response.json();
-  if(!response.ok) throw new Error(result.error || "操作失败");
+  if(!response.ok) throw new Error(errorText(result.error || uiText("操作失败")));
   return result;
 }
 
 export async function fetchConfig(): Promise<Config> {
   const res = await fetch("/api/query?type=config");
-  if (!res.ok) throw new Error("Failed to fetch config");
+  if (!res.ok) throw new Error(errorText("Failed to fetch config"));
   return res.json();
 }
 
@@ -284,7 +299,7 @@ export async function fetchLogs(
   const res = await fetch(
     `/api/query?type=logs&limit=${limit}&offset=${offset}`,
   );
-  if (!res.ok) throw new Error("Failed to fetch logs");
+  if (!res.ok) throw new Error(errorText("Failed to fetch logs"));
   return res.json();
 }
 
@@ -301,13 +316,13 @@ export async function queryLogs(
   if (params.agentId) searchParams.set("agentId", params.agentId);
   if (params.summary === false) searchParams.set("summary", "false");
   const res = await fetch(`/api/query?${searchParams}`);
-  if (!res.ok) throw new Error("Failed to query logs");
+  if (!res.ok) throw new Error(errorText("Failed to query logs"));
   return res.json();
 }
 
 export async function fetchLogDetail(id: string): Promise<LogEntry> {
   const res = await fetch(`/api/query?type=log-detail&id=${encodeURIComponent(id)}`);
-  if (!res.ok) throw new Error("Log not found");
+  if (!res.ok) throw new Error(errorText("Log not found"));
   return res.json();
 }
 
@@ -317,7 +332,7 @@ export async function setActiveTarget(targetId: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action: "setActive", targetId }),
   });
-  if (!res.ok) throw new Error("Failed to set active target");
+  if (!res.ok) throw new Error(errorText("Failed to set active target"));
 }
 
 export async function addTarget(target: Omit<Target, "id">): Promise<Target> {
@@ -326,7 +341,7 @@ export async function addTarget(target: Omit<Target, "id">): Promise<Target> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action: "addTarget", target }),
   });
-  if (!res.ok) throw new Error("Failed to add target");
+  if (!res.ok) throw new Error(errorText("Failed to add target"));
   const data = await res.json();
   return data.target;
 }
@@ -337,7 +352,7 @@ export async function updateTarget(target: Target): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action: "updateTarget", target }),
   });
-  if (!res.ok) throw new Error("Failed to update target");
+  if (!res.ok) throw new Error(errorText("Failed to update target"));
 }
 
 export async function deleteTarget(targetId: string): Promise<void> {
@@ -346,12 +361,12 @@ export async function deleteTarget(targetId: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action: "deleteTarget", targetId }),
   });
-  if (!res.ok) throw new Error("Failed to delete target");
+  if (!res.ok) throw new Error(errorText("Failed to delete target"));
 }
 
 export async function clearLogs(): Promise<void> {
   const res = await fetch("/api/query?type=logs", { method: "DELETE" });
-  if (!res.ok) throw new Error("Failed to clear logs");
+  if (!res.ok) throw new Error(errorText("Failed to clear logs"));
 }
 
 export const applyClaudeCodeProxy = async (channelId = "default", proxyPort?: number): Promise<void> => {
@@ -360,7 +375,7 @@ export const applyClaudeCodeProxy = async (channelId = "default", proxyPort?: nu
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action: "applyClaudeCodeProxy", proxyPort, channelId }),
   });
-  if (!res.ok) throw new Error("Failed to apply Claude Code proxy");
+  if (!res.ok) throw new Error(errorText("Failed to apply Claude Code proxy"));
 };
 
 export const restoreClaudeCodeProxy = async (): Promise<void> => {
@@ -369,7 +384,7 @@ export const restoreClaudeCodeProxy = async (): Promise<void> => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action: "restoreClaudeCodeProxy" }),
   });
-  if (!res.ok) throw new Error("Failed to restore Claude Code proxy");
+  if (!res.ok) throw new Error(errorText("Failed to restore Claude Code proxy"));
 };
 
 export async function addChannel(channel: Omit<Channel, "id"> & { id?: string }): Promise<Channel> {
@@ -380,7 +395,7 @@ export async function addChannel(channel: Omit<Channel, "id"> & { id?: string })
   });
   if (!res.ok) {
     const data = await res.json();
-    throw new Error(data.error || "Failed to add channel");
+    throw new Error(errorText(data.error || "Failed to add channel"));
   }
   const data = await res.json();
   return data.channel;
@@ -392,7 +407,7 @@ export async function updateChannel(channel: Channel): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action: "updateChannel", channel }),
   });
-  if (!res.ok) throw new Error("Failed to update channel");
+  if (!res.ok) throw new Error(errorText("Failed to update channel"));
 }
 
 export async function deleteChannel(channelId: string): Promise<void> {
@@ -401,12 +416,12 @@ export async function deleteChannel(channelId: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action: "deleteChannel", channelId }),
   });
-  if (!res.ok) throw new Error("Failed to delete channel");
+  if (!res.ok) throw new Error(errorText("Failed to delete channel"));
 }
 
 export async function getProjects(): Promise<Project[]> {
   const res = await fetch("/api/query?type=projects");
-  if (!res.ok) throw new Error("Failed to fetch projects");
+  if (!res.ok) throw new Error(errorText("Failed to fetch projects"));
   const data = await res.json();
   return data.projects;
 }
@@ -417,7 +432,7 @@ export async function updateProjectRemarkApi(cwd: string, remark: string): Promi
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action: "updateProjectRemark", cwd, remark }),
   });
-  if (!res.ok) throw new Error("Failed to update project remark");
+  if (!res.ok) throw new Error(errorText("Failed to update project remark"));
 }
 
 export const refreshClaudeCodeStatus = async (): Promise<{
@@ -432,7 +447,7 @@ export const refreshClaudeCodeStatus = async (): Promise<{
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action: "refreshClaudeCodeStatus" }),
   });
-  if (!res.ok) throw new Error("Failed to refresh Claude Code status");
+  if (!res.ok) throw new Error(errorText("Failed to refresh Claude Code status"));
   return res.json();
 };
 
@@ -442,7 +457,7 @@ export async function setChannelActiveTarget(channelId: string, targetId: string
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action: "setChannelActive", channelId, targetId }),
   });
-  if (!res.ok) throw new Error("Failed to set channel active target");
+  if (!res.ok) throw new Error(errorText("Failed to set channel active target"));
 }
 
 export interface HookEntry {
@@ -506,7 +521,7 @@ export type RemoteMessageStatus =
 export interface RemoteThread {
   id: string;
   shortId: string;
-  source: "web" | "feishu";
+  source: "web" | "feishu" | "wechat";
   sourceBotId: string | null;
   sourceThreadId: string | null;
   sourceUserId: string | null;
@@ -525,7 +540,7 @@ export interface RemoteMessage {
   id: string;
   threadId: string;
   direction: RemoteMessageDirection;
-  source: "web" | "feishu";
+  source: "web" | "feishu" | "wechat";
   sourceBotId: string | null;
   sourceMessageId: string | null;
   sourceUserId: string | null;
@@ -562,7 +577,7 @@ export async function fetchHooks(params: {
   if (params.sessionId) search.set("sessionId", params.sessionId);
   if (params.eventName) search.set("eventName", params.eventName);
   const res = await fetch(`/api/query?${search}`);
-  if (!res.ok) throw new Error("Failed to fetch hooks");
+  if (!res.ok) throw new Error(errorText("Failed to fetch hooks"));
   return res.json();
 }
 
@@ -574,7 +589,7 @@ export async function fetchSessions(opts: {
   if (opts.withinMs !== undefined) params.set("withinMs", String(opts.withinMs));
   if (opts.limit !== undefined) params.set("limit", String(opts.limit));
   const res = await fetch(`/api/query?${params.toString()}`);
-  if (!res.ok) throw new Error("Failed to fetch sessions");
+  if (!res.ok) throw new Error(errorText("Failed to fetch sessions"));
   return res.json();
 }
 
@@ -582,7 +597,7 @@ export async function fetchRemoteThreads(
   limit = 100,
 ): Promise<{ threads: RemoteThread[]; total: number }> {
   const res = await fetch(`/api/query?type=remote-threads&limit=${limit}`);
-  if (!res.ok) throw new Error("Failed to fetch remote threads");
+  if (!res.ok) throw new Error(errorText("Failed to fetch remote threads"));
   return res.json();
 }
 
@@ -596,7 +611,7 @@ export async function fetchRemoteMessages(
   });
   if (threadId) search.set("threadId", threadId);
   const res = await fetch(`/api/query?${search}`);
-  if (!res.ok) throw new Error("Failed to fetch remote messages");
+  if (!res.ok) throw new Error(errorText("Failed to fetch remote messages"));
   return res.json();
 }
 
@@ -606,7 +621,7 @@ export async function fetchRemoteInstances(
   const res = await fetch(
     `/api/query?type=remote-instances&includeStale=${includeStale ? "true" : "false"}`,
   );
-  if (!res.ok) throw new Error("Failed to fetch remote instances");
+  if (!res.ok) throw new Error(errorText("Failed to fetch remote instances"));
   return res.json();
 }
 
@@ -634,7 +649,7 @@ export async function sendRemoteMessageApi(params: {
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error ?? "Failed to send remote message");
+    throw new Error(errorText(err.error ?? "Failed to send remote message"));
   }
   const data = await res.json();
   return {
@@ -657,7 +672,7 @@ export async function installRemoteBridgeChannelApi(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error ?? "Failed to install remote bridge channel");
+    throw new Error(errorText(err.error ?? "Failed to install remote bridge channel"));
   }
   return res.json();
 }
@@ -675,7 +690,7 @@ export async function launchRemoteBridgeChannelApi(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error ?? err.command ?? "Failed to launch remote bridge channel");
+    throw new Error(errorText(err.error ?? err.command ?? "Failed to launch remote bridge channel"));
   }
   return res.json();
 }
@@ -690,13 +705,13 @@ export async function fetchSessionTimeline(
     limit: String(limit),
   });
   const res = await fetch(`/api/query?${search}`);
-  if (!res.ok) throw new Error("Failed to fetch session timeline");
+  if (!res.ok) throw new Error(errorText("Failed to fetch session timeline"));
   return res.json();
 }
 
 export async function clearHooks(): Promise<void> {
   const res = await fetch("/api/query?type=hooks", { method: "DELETE" });
-  if (!res.ok) throw new Error("Failed to clear hooks");
+  if (!res.ok) throw new Error(errorText("Failed to clear hooks"));
 }
 
 export interface CaffeinateState {
@@ -706,7 +721,7 @@ export interface CaffeinateState {
 
 export async function fetchCaffeinate(): Promise<CaffeinateState> {
   const res = await fetch("/api/query?type=caffeinate");
-  if (!res.ok) throw new Error("Failed to fetch caffeinate state");
+  if (!res.ok) throw new Error(errorText("Failed to fetch caffeinate state"));
   return res.json();
 }
 
@@ -722,7 +737,7 @@ export async function testDingTalk(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error ?? "钉钉测试发送失败");
+    throw new Error(errorText(err.error ?? uiText("钉钉测试发送失败")));
   }
 }
 
@@ -730,15 +745,16 @@ export async function testFeishu(
   webhookUrl?: string,
   secret?: string,
   source: "claude" | "codex" = "claude",
+  platform: "feishu" | "lark" = "feishu",
 ): Promise<void> {
   const res = await fetch("/api/set", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "testFeishu", webhookUrl, secret, source }),
+    body: JSON.stringify({ action: "testFeishu", webhookUrl, secret, source, platform }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error ?? "飞书测试发送失败");
+    throw new Error(errorText(err.error ?? uiText("飞书测试发送失败")));
   }
 }
 
@@ -750,7 +766,7 @@ export async function setCaffeinate(active: boolean): Promise<CaffeinateState> {
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error ?? "Failed to toggle caffeinate");
+    throw new Error(errorText(err.error ?? "Failed to toggle caffeinate"));
   }
   return res.json();
 }
@@ -764,7 +780,10 @@ export async function updateNotifications(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action: "updateNotifications", notifications, notificationScope: scope }),
   });
-  if (!res.ok) throw new Error("Failed to update notifications");
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(errorText(err.error ?? "Failed to update notifications"));
+  }
   const data = await res.json();
   return data.notifications;
 }
@@ -779,7 +798,7 @@ export async function updateRemoteBridge(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error ?? "Failed to update remote bridge");
+    throw new Error(errorText(err.error ?? "Failed to update remote bridge"));
   }
   const data = await res.json();
   return data.remoteBridge;
@@ -793,7 +812,7 @@ export async function testFeishuApp(botId?: string, chatId?: string): Promise<vo
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error ?? "飞书应用测试失败");
+    throw new Error(errorText(err.error ?? uiText("飞书应用测试失败")));
   }
 }
 
@@ -803,7 +822,7 @@ export async function fetchFeishuRemoteSkillStatuses(): Promise<{
   const res = await fetch("/api/query?type=remote-feishu-skill-status");
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error ?? "获取飞书 Skill 状态失败");
+    throw new Error(errorText(err.error ?? uiText("获取飞书 Skill 状态失败")));
   }
   return res.json();
 }
@@ -818,7 +837,7 @@ export async function installFeishuRemoteSkillApi(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error ?? "安装飞书 Skill 失败");
+    throw new Error(errorText(err.error ?? uiText("安装飞书 Skill 失败")));
   }
   return res.json();
 }
@@ -833,7 +852,7 @@ export async function uninstallFeishuRemoteSkillApi(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error ?? "移除飞书 Skill 失败");
+    throw new Error(errorText(err.error ?? uiText("移除飞书 Skill 失败")));
   }
   return res.json();
 }
@@ -883,7 +902,7 @@ export interface CostSummaryData {
 
 export async function fetchCostSummary(): Promise<CostSummaryData> {
   const res = await fetch("/api/query?type=cost-summary");
-  if (!res.ok) throw new Error("Failed to fetch cost summary");
+  if (!res.ok) throw new Error(errorText("Failed to fetch cost summary"));
   return res.json();
 }
 
@@ -953,7 +972,7 @@ export async function fetchSessionAnalytics(
   const res = await fetch(
     `/api/query?type=session-analytics&sessionId=${encodeURIComponent(sessionId)}`,
   );
-  if (!res.ok) throw new Error("Failed to fetch session analytics");
+  if (!res.ok) throw new Error(errorText("Failed to fetch session analytics"));
   return res.json();
 }
 
@@ -961,7 +980,7 @@ export async function fetchPricing(model?: string): Promise<ResolvedPricingRespo
   const search = new URLSearchParams({ type: "pricing" });
   if (model) search.set("model", model);
   const res = await fetch(`/api/query?${search}`);
-  if (!res.ok) throw new Error("Failed to fetch pricing");
+  if (!res.ok) throw new Error(errorText("Failed to fetch pricing"));
   return res.json();
 }
 
@@ -973,7 +992,7 @@ export async function updateBudget(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action: "updateBudget", budget }),
   });
-  if (!res.ok) throw new Error("Failed to update budget");
+  if (!res.ok) throw new Error(errorText("Failed to update budget"));
 }
 
 export interface CodexSessionSummary {
@@ -1051,13 +1070,13 @@ export interface CodexTraceEventDetail {
 
 export async function fetchCodexStatus(): Promise<CodexStatus> {
   const res = await fetch("/api/codex/status");
-  if (!res.ok) throw new Error("Failed to fetch Codex status");
+  if (!res.ok) throw new Error(errorText("Failed to fetch Codex status"));
   return res.json();
 }
 
 export async function installCodexHooksApi(): Promise<{ hooks: CodexHookStatus }> {
   const res = await fetch("/api/codex/setup/hooks", { method: "POST" });
-  if (!res.ok) throw new Error("Failed to install Codex hooks");
+  if (!res.ok) throw new Error(errorText("Failed to install Codex hooks"));
   return res.json();
 }
 
@@ -1067,14 +1086,14 @@ export async function fetchCodexHooks(
   const search = new URLSearchParams({ limit: String(params.limit ?? 200) });
   if (params.sessionId) search.set("sessionId", params.sessionId);
   const res = await fetch(`/api/codex/hooks?${search}`);
-  if (!res.ok) throw new Error("Failed to fetch Codex hooks");
+  if (!res.ok) throw new Error(errorText("Failed to fetch Codex hooks"));
   return res.json();
 }
 
 export async function fetchCodexHookDetail(id: string): Promise<{ hook: HookEntry }> {
   const res = await fetch(`/api/codex/hooks/${encodeURIComponent(id)}`);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error ?? "Failed to fetch Codex hook");
+  if (!res.ok) throw new Error(errorText(data.error ?? "Failed to fetch Codex hook"));
   return data;
 }
 
@@ -1082,7 +1101,7 @@ export async function fetchCodexSessions(): Promise<{
   sessions: CodexSessionSummary[];
 }> {
   const res = await fetch("/api/codex/sessions");
-  if (!res.ok) throw new Error("Failed to fetch Codex sessions");
+  if (!res.ok) throw new Error(errorText("Failed to fetch Codex sessions"));
   return res.json();
 }
 
@@ -1094,7 +1113,7 @@ export async function fetchCodexTimeline(
     `/api/codex/sessions/${encodeURIComponent(sessionId)}/timeline`,
     { signal },
   );
-  if (!res.ok) throw new Error("Failed to fetch Codex timeline");
+  if (!res.ok) throw new Error(errorText("Failed to fetch Codex timeline"));
   return res.json();
 }
 
@@ -1102,7 +1121,7 @@ export async function fetchCodexGlobalTimeline(): Promise<{
   entries: CodexTimelineEntry[];
 }> {
   const res = await fetch("/api/codex/timeline?limit=300");
-  if (!res.ok) throw new Error("Failed to fetch Codex timeline");
+  if (!res.ok) throw new Error(errorText("Failed to fetch Codex timeline"));
   return res.json();
 }
 
@@ -1112,7 +1131,7 @@ export async function startCodexTraceCaptureApi(): Promise<{
 }> {
   const res = await fetch("/api/codex/traces/capture", { method: "POST" });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error ?? "Failed to start Codex raw logging");
+  if (!res.ok) throw new Error(errorText(data.error ?? "Failed to start Codex raw logging"));
   return data;
 }
 
@@ -1122,7 +1141,7 @@ export async function stopCodexTraceCaptureApi(): Promise<{
 }> {
   const res = await fetch("/api/codex/traces/capture", { method: "DELETE" });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error ?? "Failed to stop Codex raw logging");
+  if (!res.ok) throw new Error(errorText(data.error ?? "Failed to stop Codex raw logging"));
   return data;
 }
 
@@ -1134,26 +1153,26 @@ export async function fetchCodexTraceEventDetail(
     `/api/codex/traces/${encodeURIComponent(bundleId)}/events/${seq}`,
   );
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error ?? "Failed to read Codex trace payload");
+  if (!res.ok) throw new Error(errorText(data.error ?? "Failed to read Codex trace payload"));
   return data;
 }
 
 export async function fetchCodexOverview(): Promise<CodexOverview> {
   const res = await fetch("/api/codex/overview");
-  if (!res.ok) throw new Error("Failed to fetch Codex overview");
+  if (!res.ok) throw new Error(errorText("Failed to fetch Codex overview"));
   return res.json();
 }
 
 export async function clearCodexDataApi(): Promise<void> {
   const res = await fetch("/api/codex/data", { method: "DELETE" });
-  if (!res.ok) throw new Error("Failed to clear Codex data");
+  if (!res.ok) throw new Error(errorText("Failed to clear Codex data"));
 }
 
 /* ── Hook Status ── */
 
 export async function fetchHookStatus(): Promise<HookStatus> {
   const res = await fetch("/api/query?type=hook-status");
-  if (!res.ok) throw new Error("Failed to fetch hook status");
+  if (!res.ok) throw new Error(errorText("Failed to fetch hook status"));
   return res.json();
 }
 
@@ -1165,7 +1184,7 @@ export async function installHooksApi(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action: "installHooks", port }),
   });
-  if (!res.ok) throw new Error("Failed to install hooks");
+  if (!res.ok) throw new Error(errorText("Failed to install hooks"));
   return res.json();
 }
 
@@ -1173,7 +1192,7 @@ export async function installHooksApi(
 
 export async function exportConfigApi(): Promise<Config> {
   const res = await fetch("/api/config/export");
-  if (!res.ok) throw new Error("Failed to export config");
+  if (!res.ok) throw new Error(errorText("Failed to export config"));
   return res.json();
 }
 
@@ -1185,6 +1204,6 @@ export async function importConfigApi(config: Config): Promise<void> {
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error ?? "Failed to import config");
+    throw new Error(errorText(err.error ?? "Failed to import config"));
   }
 }

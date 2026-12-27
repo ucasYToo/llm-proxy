@@ -1,10 +1,14 @@
 # claude-proxy
 
+**简体中文** · [English documentation and setup](https://github.com/ucasYToo/llm-proxy/blob/v3.2.0/README.en.md)
+
 一个面向 Claude Code、并兼容 Codex 日志采集的本地代理、Dashboard 和远程控制工具。
 
-它主要解决中文互联网环境里的几个实际问题：多上游模型代理、Claude Code hook 可视化、费用统计、飞书通知，以及从 Web/飞书远程继续或新建本机 Claude Code 对话。
+它主要解决中文互联网环境里的几个实际问题：多上游模型代理、Claude Code hook 可视化、费用统计、多渠道通知，以及从 Web、飞书、Lark 和微信远程继续或新建本机 Claude Code 对话。
 
-当前版本 **3.1.0**
+当前版本 **3.2.0** · [更新说明](https://github.com/ucasYToo/llm-proxy/blob/v3.2.0/CHANGELOG.md)
+
+> Lark 和微信已通过模拟协议测试，尚未用真实账号联调。微信仅支持扫码本人私聊文本，不支持群聊、文件或交互卡片。
 
 > **想在一个地方回看多个 Agent 的工作？** 试试我们的新项目 [Pasa](https://github.com/ucasYToo/pasa/blob/main/README.zh-CN.md)。为 Claude Code、Codex 或 DeepSeek Harness 开启本地观察后，你照常在各个仓库里工作，就能在 Pasa Club 统一查看新会话和运行轨迹。由 Pasa 派发的任务还能一路看到主助手派活、Worker 执行、影子复核和最终交付。
 >
@@ -27,9 +31,9 @@
 - **Codex Dashboard**：使用与主 Dashboard 一致的项目卡片、Session 导航、实时事件筛选和详情面板，查看 Codex 用户消息、助手最终回复、工具 hooks，以及手动开启的本地 Rollout Trace 原文；保留 Codex 主题色和独立 SQLite，不接入远程对话。
 - **Hook 管理**：一键写入 Claude Code hooks，捕获 SessionStart、工具调用、Stop 等事件。
 - **配置备份**：从 Dashboard 或 CLI 导出脱敏配置，并安全回导目标、通道、通知和 Remote Bridge 设置。
-- **Web/飞书远程对话**：从 Dashboard 或飞书继续已有 Claude Code 会话，或按项目新建远程任务。
-- **飞书进度卡片**：每条飞书消息对应一张紧凑进度卡片，执行中更新卡片，最终答案用普通聊天文本发回。
-- **通知**：支持 macOS、钉钉、飞书自定义机器人通知指定 hook 事件。
+- **远程对话**：从 Dashboard、飞书、Lark 或微信继续已有 Claude Code 会话，或按项目新建远程任务。
+- **进度卡片**：飞书和 Lark 的每条远程任务消息对应一张紧凑进度卡片，执行中更新卡片，最终答案用普通聊天文本发回。
+- **通知**：支持 macOS、钉钉、飞书、Lark 和微信。飞书、Lark 和微信可以直接引用完成通知续接会话。
 - **macOS 状态栏**：显示当前活动和当天费用，支持防休眠。
 - **SQLite 存储**：日志、费用、hook、远程线程和进度卡片都落在本地数据库。
 
@@ -73,6 +77,10 @@ claude-proxy channel status
 
 后台日志写入 `~/.claude-proxy/server.log`。排查问题时，启动服务可加 `--verbose` 记录每次请求，或用 `--foreground --verbose` 在当前终端查看详细日志。
 
+## 语言
+
+控制台首次打开时跟随浏览器语言，中文环境显示简体中文，其他环境显示英文。用侧边栏或状态栏面板的语言按钮切换，浏览器会记住选择。切换会重新加载页面，请先保存编辑内容。CLI 和服务端通知依次读取 `LLM_PROXY_LANG`、`LC_ALL`、`LC_MESSAGES` 和 `LANG`。例如 `LLM_PROXY_LANG=en claude-proxy --help`，启动服务前可设为 `zh-CN` 或 `en`。macOS 原生菜单与 VS Code 跟随各自系统语言。会话原文、自定义名称、外部错误及独立打包的 SuperAgent 工作台保留原语言。
+
 ## 后台服务、会话自启动与更新
 
 `claude-proxy start` 默认在后台启动。服务就绪后命令返回，关闭终端后仍可使用 Dashboard。重复启动会复用同一端口上正在运行的服务。`--background` 可显式选择后台模式。需要由 systemd 或容器托管时，使用 `claude-proxy start --foreground`。
@@ -114,7 +122,7 @@ Claude 和 Codex 概览各自显示最近四个项目，其余项目列在下方
 
 Codex 看板只采集本地对话日志。若要通过飞书使用 Codex CLI，请在 [SuperAgent 工作区](#在飞书启用-superagent)选择运行引擎。Codex Tab 沿用主 Dashboard 的项目总览、Session 侧栏、事件筛选和详情抽屉，并使用独立的 Codex 主题色。它通过 Codex command hooks 采集用户消息、助手最终回复、工具调用和生命周期事件；需要排查模型原文时，可以手动开启 Codex 本地 Rollout Trace。两种方式都不代理模型请求，也不修改 ChatGPT 登录状态或 API 地址。
 
-Codex Tab 支持独立配置钉钉和飞书自定义机器人 webhook，不会读取或修改 Claude Dashboard 的通知开关与凭证。`Stop`、`SubagentStop` 分别推送任务和子代理完成；配置面板里的 `PermissionRequest` 用于推送 Codex 授权等待事件。
+Codex Tab 在「消息渠道」内独立配置钉钉、飞书和 Lark 群 Webhook，不会读取或修改 Claude Dashboard 的通知开关与凭证。`Stop`、`SubagentStop` 分别推送任务和子代理完成；配置面板里的 `PermissionRequest` 用于推送 Codex 授权等待事件。
 
 Codex 数据不会写入 Claude 的 `logs.db`，而是单独保存在：
 
@@ -151,9 +159,38 @@ claude-proxy codex hook status
 claude-proxy codex hook uninstall
 ```
 
+## 消息渠道
+
+在本机打开 Claude Dashboard 顶部的 **消息渠道**。请用本机 localhost 或 127.0.0.1 地址管理和测试渠道。非本机配置查询会隐藏凭据，日志和会话仍包含敏感内容，远程访问需另设身份验证。左边选择平台，窄屏用下拉菜单。已启用的 Webhook 只能单向投递；应用机器人和微信账号另有连接状态。测试按钮会实际向对应用户或群发送消息。
+
+| 渠道 | 完成通知 | 直接引用续接 | 独立远程对话 |
+| --- | --- | --- | --- |
+| 飞书、Lark 群 Webhook | 支持 | — | — |
+| 飞书、Lark 自建应用 | 私聊 | 支持 | 通过「远程机器人」配置 |
+| 个人微信 iLink | 私聊 | 支持 | 按账号开启 |
+| 钉钉、macOS | 群消息、系统通知 | — | — |
+
+### Lark 国际版与飞书
+
+打开对应的 [Lark 开发者后台](https://open.larksuite.com/app) 或 [飞书开放平台](https://open.feishu.cn/app)。如需群通知，在群设置里添加自定义机器人，开启签名校验，在对应平台「通知 → 群 Webhook」中保存完整地址和签名密钥。Lark 使用 `open.larksuite.com`，飞书使用 `open.feishu.cn`。每个平台的每个事件只通过所选方式投递。
+
+如需引用回复，选择「可回复私聊」，按[私聊绑定步骤](#在飞书私聊续接本地-claude-会话)使用自建应用。需要独立发起任务时，在「Remote Bridge」开启远程对话和「飞书和 Lark 机器人」，再到相应平台的「远程机器人」配置默认项目与允许用户。建议先填自己的用户 ID 再开放应用。普通 Bridge 的空名单允许所有发送者，SuperAgent 空名单只允许私聊查询自己的 open_id。
+
+两者共用[官方 Node SDK](https://github.com/larksuite/node-sdk)。`remoteBridge.feishu.bots[]` 里的每个机器人保留唯一 ID，`platform` 取 `feishu` 或 `lark`，旧版未填按飞书读取。两平台可以同时在线，分别绑定接收者，卡片、回复和文件始终使用接收消息的应用。开发者后台应选择长连接接收 `im.message.receive_v1`、授予收发消息等所需权限，并发布给相应用户。若保存订阅需要在线连接，可先在本机保存机器人配置。
+
+### 微信接入
+
+微信使用腾讯公开的 [iLink 机器人协议](https://github.com/Tencent/openclaw-weixin/blob/main/docs/protocol.md)，需要微信客户端和账号具备对应能力。当前支持扫码本人私聊、文本通知和 Claude Code 对话。群聊、交互卡片、文件回传、SuperAgent 和 Codex 暂不支持。
+
+1. 在本机「消息渠道 → 微信」点「扫码连接」，本人扫码并在手机确认，按提示输入验证码。账号只允许扫码绑定的用户。先私聊机器人发一句「你好」，让它取得可用的回复上下文。
+2. 勾选「完成通知」并保存。项目路径留空时接收所有已授权项目的通知，指定路径则仅接收该项目。确保已安装 Claude Hooks，并在授权目录完成一轮任务。
+3. 在「Remote Bridge」启用远程对话并选择 CLI 模式。引用最新完成通知或最终回复，输入下一步要求。若客户端没有带回引用信息，可另发通知第一行的 `#resume-编号` 加空格和指令。引用仅对原账号、原绑定、原会话与原目录有效，七天内单次使用，旧引用会失效。
+4. 需要独立发起任务时，选择已授权的项目路径并开启「发起远程对话」。普通文字继续当前对话，`/new 任务描述` 新建，`/stop` 停止当前独立任务。长文本会分段发送。
+5. 每个账号独立保存游标、去重记录与回复上下文。短暂掉线会自动重试，授权过期后需重新扫码并发消息。授权文件只存于本机 `~/.claude-proxy/wechat/`，请勿分享。点「断开连接」可清理本机的账号和授权文件。
+
 ## 远程对话
 
-远程对话的目标是：Web 或飞书里发一条消息，本机 Claude Code 在指定项目目录执行，并把过程和最终回复送回来。
+在 Web、飞书、Lark 或微信发消息，本机 Claude Code 会在指定项目目录执行，并把结果送回原渠道。
 
 链路图可以直接打开：[docs/remote-bridge-flow.html](docs/remote-bridge-flow.html)
 
@@ -165,7 +202,7 @@ claude-proxy codex hook uninstall
 
 启用 SuperAgent 后，允许的工作目录会自动生成 `CLAUDE.md`、`SOUL.md`、`memory/`、派工 Skill 与 Worker 说明。已有文件会保留。直接编辑目录内的默认记忆可供项目共用，工作台保存的个人偏好按用户隔离。
 
-在 Dashboard 的 Remote Bridge 中为机器人选择 **SuperAgent**，填写允许的工作目录并保存。用户私聊机器人即可收到自己的 open_id，管理员将该 ID 填入此机器人的「允许飞书用户」并保存。私聊可以派工、用 `/jobs` 查看任务、用 `/cancel 编号` 取消。进度卡和最终回答回到发起聊天。已授权私聊的原消息会在处理期间显示 `Typing` 表情，需要机器人具备消息表情写入权限。工作台位于 `/superagent/`，也可管理 Worker、定时任务、记忆和 Webhook。机器人默认使用普通 Bridge，每个机器人可独立选择处理器。
+在「消息渠道 → 飞书或 Lark → 远程机器人」为机器人选择 **SuperAgent**，填写允许的工作目录并保存。用户私聊机器人即可收到自己的 open_id，管理员将该 ID 填入此机器人的「允许飞书用户」并保存。私聊可以派工、用 `/jobs` 查看任务、用 `/cancel 编号` 取消。进度卡和最终回答回到发起聊天。已授权私聊的原消息会在处理期间显示 `Typing` 表情，需要机器人具备消息表情写入权限。工作台位于 `/superagent/`，也可管理 Worker、定时任务、记忆和 Webhook。机器人默认使用普通 Bridge，每个机器人可独立选择处理器。
 
 ### 当前执行链路
 
@@ -194,13 +231,13 @@ CLI fallback 对每条入站消息只生成一份最终文本回复：如果 Cla
 ### Dashboard 使用方式
 
 1. 启动 `claude-proxy start --ui`。
-2. 打开 Dashboard，进入远程/飞书配置区域。
+2. 打开 Dashboard，进入「消息渠道 → Remote Bridge」。
 3. 启用 Remote Bridge。
 4. 在项目卡或 session list 中新建远程对话，或继续已有会话；Dashboard 会直接使用当前项目/session 的 cwd。
 
 ### 飞书远程 Skill
 
-「远程对话配置」面板会按每个机器人自己的 `defaultCwd` 显示 `feishu-remote` skill 状态，并支持安装、更新和移除。这个 skill 安装在项目目录的 `.claude/skills/feishu-remote/` 下，用来让远程 Claude 在用户要求“把文件发回飞书”时调用本机受保护接口上传文件。
+「消息渠道 → 飞书或 Lark → 远程机器人」会按每个机器人自己的 `defaultCwd` 显示 `feishu-remote` skill 状态，并支持安装、更新和移除。这个 skill 安装在项目目录的 `.claude/skills/feishu-remote/` 下，用来让远程 Claude 在用户要求“把文件发回飞书”时调用本机受保护接口上传文件。
 
 - 安装入口在 Dashboard，不需要用户手动运行 CLI。
 - 每个飞书机器人建议绑定独立 `defaultCwd`，skill 也安装在该机器人对应的项目目录。
@@ -223,7 +260,7 @@ CLI fallback 对每条入站消息只生成一份最终文本回复：如果 Cla
 
 1. 在飞书开放平台创建自建应用。
 2. 启用机器人能力，打开消息事件订阅。
-3. 在 Dashboard 的远程配置表单中添加一个或多个飞书机器人，填入各自的默认项目路径、`appId`、`appSecret`，以及可选的 `encryptKey`、`verificationToken`。
+3. 在「消息渠道 → 飞书 → 远程机器人」添加一个或多个飞书机器人，填入各自的默认项目路径、`appId`、`appSecret`，以及可选的 `encryptKey`、`verificationToken`。
 4. 把机器人加入私聊或群聊。
 5. 私聊默认继续最近 active thread；群聊里需要 @bot 或回复 bot 消息。
 
@@ -267,8 +304,8 @@ CLI fallback 对每条入站消息只生成一份最终文本回复：如果 Cla
 
 ### 在飞书私聊续接本地 Claude 会话
 
-1. 在 Claude Dashboard 顶部打开「飞书 → 配置」，选择「可回复通知」。已有应用机器人可以直接选用。首次接入时在此填写飞书自建应用的 App ID 和 App Secret，应用需启用机器人和消息接收长连接。
-2. 点「绑定我的飞书」，把页面生成的口令私聊发给机器人。收到确认后即启用通知。绑定口令十分钟内有效，只使用一次。
+1. 在 Claude Dashboard 顶部打开「消息渠道 → 飞书或 Lark → 通知」，选择「可回复私聊」。已有应用机器人可以直接选用。首次接入时在此填写飞书自建应用的 App ID 和 App Secret，应用需启用机器人和消息接收长连接。
+2. 点「绑定私聊」，把页面生成的口令私聊发给机器人。收到确认后即启用通知。绑定口令十分钟内有效，只使用一次。
 3. 保持飞书通知和 Stop 事件开启。在电脑上完成一轮 Claude 任务后，机器人会在私聊发一条普通文本通知。在这条消息的菜单里点「回复」，输入下一步指令，就能继续原项目里的同一个会话。勾选的 SubagentStop 和 Notification 也会发到同一私聊。原有群通知可在「群 Webhook」中保存切回。
 
 可回复通知使用本机已授权项目和安装的 Claude hooks。通过通知面板新建的机器人只接受绑定和引用通知的回复。
@@ -324,6 +361,7 @@ claude --dangerously-load-development-channels server:claude-proxy-remote
       "bots": [
         {
           "id": "default",
+          "platform": "feishu",
           "name": "默认机器人",
           "enabled": true,
           "defaultCwd": "/Users/me/workspace/project",
@@ -331,7 +369,7 @@ claude --dangerously-load-development-channels server:claude-proxy-remote
           "appSecret": "...",
           "encryptKey": "...",
           "verificationToken": "...",
-          "allowedUserIds": []
+          "allowedUserIds": ["ou_your_open_id"]
         }
       ],
       "progressCard": {
@@ -378,9 +416,9 @@ claude-proxy config export --output ./llm-proxy-config.json
 claude-proxy config import --file ./llm-proxy-config.json
 ```
 
-导出文件不会包含目标认证值、敏感 Header、通知 webhook 凭证、Remote Bridge token 或飞书机器人密钥。回导到同一台机器时，只会在 target ID 与 URL、bot ID 与 appId 都一致时保留本机已有凭证；复制到其他机器后，需要重新填写这些凭证。导入会拒绝字段类型错误、重复 ID 或引用不存在 target/channel 的配置。
+导出文件不会包含目标认证值、敏感 Header、通知 webhook 凭证、Remote Bridge token、飞书与 Lark 机器人密钥、私聊绑定或微信账号。回导到同一台机器时，只会在 target ID 与 URL、bot ID、平台与 appId 都一致时保留本机已有凭证；复制到其他机器后，需要重新填写这些凭证。导入会拒绝字段类型错误、重复 ID 或引用不存在 target/channel 的配置。
 
-从 Dashboard 导入会立即重启飞书 Remote Bridge；服务运行期间若改用 CLI 导入，请重启 `claude-proxy` 以应用飞书长连接配置。
+从 Dashboard 导入会立即重启飞书和 Lark 的连接；服务运行期间若改用 CLI 导入，请重启 `claude-proxy` 以应用长连接配置。
 
 ## 上游目标和通道路由
 

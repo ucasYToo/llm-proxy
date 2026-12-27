@@ -4,6 +4,8 @@ import type { HookEntry } from "../storage/hooks";
 import { sendDingTalkMarkdown } from "./dingtalk";
 import { sendFeishuText } from "./feishu";
 import { quoteMarkdown } from "./transcript";
+import { tr } from "../lib/locale";
+import { platforms } from "../remote/feishu/platform";
 
 export type CodexWebhookEventKey = "stop" | "subagentStop" | "notification";
 
@@ -44,10 +46,10 @@ export const buildCodexWebhookMessage = (
   const toolName = entry.toolName ?? stringField(entry.payload, "tool_name");
 
   let eventLabel: string;
-  if (entry.eventName === "Stop") eventLabel = "任务完成";
-  else if (entry.eventName === "SubagentStop") eventLabel = "子代理完成";
+  if (entry.eventName === "Stop") eventLabel = tr("任务完成", "Task complete");
+  else if (entry.eventName === "SubagentStop") eventLabel = tr("子代理完成", "Subagent complete");
   else if (entry.eventName === "PermissionRequest") {
-    eventLabel = toolName ? `等待授权 · ${toolName}` : "等待授权";
+    eventLabel = tr("等待授权", "Permission required") + (toolName ? ` · ${toolName}` : "");
   } else eventLabel = entry.eventName;
 
   const lastAssistant =
@@ -74,7 +76,7 @@ export const buildCodexWebhookMessage = (
     "",
     ...dingTalkLines,
     lastAssistant
-      ? `\n**最后回复**\n\n${quoteMarkdown(lastAssistant)}`
+      ? `\n**${tr("最后回复","Final reply")}**\n\n${quoteMarkdown(lastAssistant)}`
       : null,
   ]
     .filter(Boolean)
@@ -84,7 +86,7 @@ export const buildCodexWebhookMessage = (
     title,
     `${eventLabel} (${entry.eventName})`,
     ...commonLines,
-    lastAssistant ? `\n最后回复:\n${lastAssistant}` : null,
+    lastAssistant ? `\n${tr("最后回复","Final reply")}:\n${lastAssistant}` : null,
   ]
     .filter(Boolean)
     .join("\n");
@@ -98,10 +100,12 @@ export const dispatchCodexWebhookNotifications = (entry: HookEntry): void => {
 
   const notifications = readConfig().codexNotifications;
   const dingTalk = notifications?.dingtalk;
-  const feishu = notifications?.feishu;
   const dingTalkOn = !!dingTalk?.enabled && !!dingTalk.events?.[eventKey];
-  const feishuOn = !!feishu?.enabled && !!feishu.events?.[eventKey];
-  if (!dingTalkOn && !feishuOn) return;
+  const enabled = platforms.filter((platform) => {
+    const channel = notifications?.[platform];
+    return channel?.enabled && channel.events?.[eventKey];
+  });
+  if (!dingTalkOn && !enabled.length) return;
 
   const message = buildCodexWebhookMessage(entry);
   if (dingTalkOn && dingTalk?.accessToken && dingTalk.secret) {
@@ -111,17 +115,15 @@ export const dispatchCodexWebhookNotifications = (entry: HookEntry): void => {
       `${message.title} · ${message.eventLabel}`,
       message.dingTalkMarkdown,
     ).then((result) => {
-      if (!result.ok) console.warn(`[codex:dingtalk] 发送失败: ${result.error}`);
+      if (!result.ok) console.warn(`[codex:dingtalk] ${tr("发送失败", "Send failed")}: ${result.error}`);
     });
   }
 
-  if (feishuOn && feishu?.webhookUrl) {
-    void sendFeishuText(
-      feishu.webhookUrl,
-      feishu.secret ?? "",
-      message.feishuText,
-    ).then((result) => {
-      if (!result.ok) console.warn(`[codex:feishu] 发送失败: ${result.error}`);
+  for (const platform of enabled) {
+    const channel = notifications?.[platform];
+    if (!channel?.webhookUrl) continue;
+    void sendFeishuText(channel.webhookUrl, channel.secret ?? "", message.feishuText, platform).then((result) => {
+      if (!result.ok) console.warn(`[codex:${platform}] ${tr("发送失败", "Send failed")}: ${result.error}`);
     });
   }
 };

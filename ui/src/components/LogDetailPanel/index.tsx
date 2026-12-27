@@ -1,3 +1,4 @@
+import { locale, t as uiText, formatText } from "../../i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LogEntry, DiffEntry } from "../../lib/api";
 import { fetchLogDetail } from "../../lib/api";
@@ -166,7 +167,7 @@ export function LogDetailPanel({
             className="btnGhost btnSm"
             onClick={() => setIsFullscreen((v) => !v)}
             style={{ flexShrink: 0 }}
-            title={isFullscreen ? "退出全屏" : "全屏"}
+            title={isFullscreen ? uiText("退出全屏") : uiText("全屏")}
           >
             {isFullscreen ? "⊡" : "⛶"}
           </button>
@@ -182,24 +183,24 @@ export function LogDetailPanel({
         {/* 元信息 */}
         <div className={styles.logMeta}>
           <span>
-            <strong>目标：</strong>
+            <strong>{uiText("目标：")}</strong>
             {log.targetName}{log.querySource && ' · ' + log.querySource}
           </span>
           <span>
-            <strong>时间：</strong>
-            {new Date(log.timestamp).toLocaleString()}
+            <strong>{uiText("时间：")}</strong>
+            {new Date(log.timestamp).toLocaleString(locale)}
           </span>
           {log.tokenUsage && (
             <span>
               <strong>Token：</strong>
-              {log.tokenUsage.inputTokens ?? "?"} 输入 / {log.tokenUsage.outputTokens ?? "?"} 输出
-              {log.tokenUsage.totalTokens != null && ` (共 ${log.tokenUsage.totalTokens})`}
-              {log.tokenUsage.cacheReadTokens != null && ` | 缓存读取 ${log.tokenUsage.cacheReadTokens}`}
-              {log.tokenUsage.cacheCreationTokens != null && ` | 缓存创建 ${log.tokenUsage.cacheCreationTokens}`}
+              {log.tokenUsage.inputTokens ?? "?"} {uiText("输入 /")} {log.tokenUsage.outputTokens ?? "?"} {uiText("输出")}
+              {log.tokenUsage.totalTokens != null && formatText(" (共 {0})", log.tokenUsage.totalTokens)}
+              {log.tokenUsage.cacheReadTokens != null && formatText(" | 缓存读取 {0}", log.tokenUsage.cacheReadTokens)}
+              {log.tokenUsage.cacheCreationTokens != null && formatText(" | 缓存创建 {0}", log.tokenUsage.cacheCreationTokens)}
             </span>
           )}
           <span>
-            <strong>首包：</strong>
+            <strong>{uiText("首包：")}</strong>
             {formatTTFT(log.firstChunkMs)}
           </span>
           <span>
@@ -211,7 +212,7 @@ export function LogDetailPanel({
         {/* 错误提示 */}
         {log.error && (
           <div className={styles.logErrorBanner}>
-            <strong>错误：</strong>
+            <strong>{uiText("错误：")}</strong>
             {log.error}
           </div>
         )}
@@ -222,19 +223,19 @@ export function LogDetailPanel({
             className={`${styles.logPanelTab}${viewMode === "detail" ? ` ${styles.active}` : ""}`}
             onClick={() => setViewMode("detail")}
           >
-            请求详情
+            {uiText("请求详情")}
           </button>
           <button
             className={`${styles.logPanelTab}${viewMode === "response" ? ` ${styles.active}` : ""}`}
             onClick={() => setViewMode("response")}
           >
-            响应体
+            {uiText("响应体")}
           </button>
           <button
             className={`${styles.logPanelTab}${viewMode === "diff" ? ` ${styles.active}` : ""}`}
             onClick={() => setViewMode("diff")}
           >
-            Diff 对比
+            {uiText("Diff 对比")}
           </button>
         </div>
 
@@ -247,8 +248,8 @@ export function LogDetailPanel({
 
         {/* 键盘提示 */}
         <div className={styles.panelKeyboardHint}>
-          <span>↑/↓ 或 J/K 切换日志</span>
-          <span>ESC 关闭</span>
+          <span>{uiText("↑/↓ 或 J/K 切换日志")}</span>
+          <span>{uiText("ESC 关闭")}</span>
         </div>
       </div>
     </>
@@ -259,8 +260,8 @@ export function LogDetailPanel({
 const DetailView = ({ log }: { log: LogEntry }) => {
   return (
     <div className={styles.detailSections}>
-      <Section title="请求 Headers（修改后）" data={log.modifiedRequestHeaders} />
-      <Section title="请求 Body（修改后）" data={log.modifiedRequestBody} />
+      <Section title={uiText("请求 Headers（修改后）")} data={log.modifiedRequestHeaders} />
+      <Section title={uiText("请求 Body（修改后）")} data={log.modifiedRequestBody} />
     </div>
   );
 };
@@ -276,9 +277,9 @@ const ResponseView = ({ log }: { log: LogEntry }) => {
       {hasAssembled && (
         <div className={styles.detailSection}>
           <div className={styles.responseSectionHeader}>
-            <p className={styles.logSectionTitle}>组装后响应</p>
+            <p className={styles.logSectionTitle}>{uiText("组装后响应")}</p>
             <span className={styles.diffBadge} style={{ background: "#dbeafe", color: "#1e40af" }}>
-              已合并
+              {uiText("已合并")}
             </span>
           </div>
           <JsonViewer data={log.assembledResponseBody} />
@@ -289,11 +290,11 @@ const ResponseView = ({ log }: { log: LogEntry }) => {
       <div className={styles.detailSection}>
         <div className={styles.responseSectionHeader}>
           <p className={styles.logSectionTitle}>
-            {hasAssembled ? "原始流式数据" : "响应 Body"}
+            {hasAssembled ? uiText("原始流式数据") : uiText("响应 Body")}
           </p>
           {isStreamArray && (
             <span className={styles.diffBadge} style={{ background: "#f3e8ff", color: "#6b21a8" }}>
-              {(log.responseBody as unknown[]).length} 个事件
+              {(log.responseBody as unknown[]).length} {uiText("个事件")}
             </span>
           )}
         </div>
@@ -304,7 +305,7 @@ const ResponseView = ({ log }: { log: LogEntry }) => {
             <pre className={styles.logPre}>{String(log.responseBody)}</pre>
           )
         ) : (
-          <p className="empty" style={{ padding: 16 }}>无数据</p>
+          <p className="empty" style={{ padding: 16 }}>{uiText("无数据")}</p>
         )}
       </div>
     </div>
@@ -343,7 +344,7 @@ const DiffView = ({ log }: { log: LogEntry }) => {
     <div className={styles.diffSections}>
       {!hasOriginal && log.precomputedDiff && (
         <div style={{ padding: "8px 16px", background: "#fffbeb", borderBottom: "1px solid #fde68a", fontSize: 12, color: "#92400e" }}>
-          原始请求数据未采集，仅展示差异摘要（可在配置页开启"采集原始请求 Body"以查看完整对比）
+          {uiText("原始请求数据未采集，仅展示差异摘要（可在配置页开启\"采集原始请求 Body\"以查看完整对比）")}
         </div>
       )}
       <DiffSection
@@ -403,9 +404,9 @@ const DiffSection = ({
       <div className={styles.diffSectionHeader}>
         <p className={styles.logSectionTitle}>{title}</p>
         {hasDiff ? (
-          <span className={`${styles.diffBadge} ${styles.diffBadgeChanged}`}>{diffs.length} 处差异</span>
+          <span className={`${styles.diffBadge} ${styles.diffBadgeChanged}`}>{diffs.length} {uiText("处差异")}</span>
         ) : (
-          <span className={`${styles.diffBadge} ${styles.diffBadgeSame}`}>无差异</span>
+          <span className={`${styles.diffBadge} ${styles.diffBadgeSame}`}>{uiText("无差异")}</span>
         )}
       </div>
 
@@ -441,7 +442,7 @@ const DiffSection = ({
 
       <div className={styles.diffContainer}>
         <div className={styles.diffPane}>
-          <p className={styles.diffPaneTitle}>原始请求</p>
+          <p className={styles.diffPaneTitle}>{uiText("原始请求")}</p>
           {original !== null && original !== undefined ? (
             typeof original === "object" ? (
               <JsonViewer data={original} />
@@ -449,11 +450,11 @@ const DiffSection = ({
               <pre className={styles.logPre}>{String(original)}</pre>
             )
           ) : (
-            <p className="empty" style={{ padding: 16 }}>无数据</p>
+            <p className="empty" style={{ padding: 16 }}>{uiText("无数据")}</p>
           )}
         </div>
         <div className={styles.diffPane}>
-          <p className={styles.diffPaneTitle}>修改后请求</p>
+          <p className={styles.diffPaneTitle}>{uiText("修改后请求")}</p>
           {modified !== null && modified !== undefined ? (
             typeof modified === "object" ? (
               <JsonViewer data={modified} />
@@ -461,7 +462,7 @@ const DiffSection = ({
               <pre className={styles.logPre}>{String(modified)}</pre>
             )
           ) : (
-            <p className="empty" style={{ padding: 16 }}>无数据</p>
+            <p className="empty" style={{ padding: 16 }}>{uiText("无数据")}</p>
           )}
         </div>
       </div>

@@ -213,17 +213,17 @@ final class StatusBarController {
     private func showContextMenu() {
         let menu = NSMenu()
 
-        let openItem = NSMenuItem(title: "打开面板", action: #selector(openPanelFromMenu), keyEquivalent: "")
+        let openItem = NSMenuItem(title: localized("打开面板", "Open panel"), action: #selector(openPanelFromMenu), keyEquivalent: "")
         openItem.target = self
         menu.addItem(openItem)
 
-        let browserItem = NSMenuItem(title: "浏览器打开", action: #selector(openInBrowser), keyEquivalent: "b")
+        let browserItem = NSMenuItem(title: localized("浏览器打开", "Open in browser"), action: #selector(openInBrowser), keyEquivalent: "b")
         browserItem.target = self
         menu.addItem(browserItem)
 
         menu.addItem(.separator())
 
-        let quitItem = NSMenuItem(title: "退出", action: #selector(quit), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: localized("退出", "Quit"), action: #selector(quit), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
 

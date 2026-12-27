@@ -244,3 +244,24 @@
     display: none;
   }
 }
+
+.language {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  border: 0;
+  border-radius: 6px;
+  padding: 7px;
+  font: 500 13px var(--font-body);
+  cursor: pointer;
+}
+.language:hover { background: var(--bg-subtle); color: var(--text); }
+.language strong, .collapsed .language span, .collapsed .language svg { display: none; }
+.collapsed .language strong { display: inline; }
+@media (max-width: 768px) {
+  .language span, .language svg { display: none; }
+  .language strong { display: inline; }
+}

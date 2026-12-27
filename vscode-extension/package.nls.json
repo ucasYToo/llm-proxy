@@ -1,0 +1,15 @@
+{
+  "description": "Git commit message generation via LLM proxy, and session event stream viewer",
+  "sessions": "Session Event Stream",
+  "welcome": "Session event stream & analysis.\n\nThis view is under development.",
+  "claude-proxy.generateCommitMessage": "Generate Commit Message",
+  "claude-proxy.runTerminalScript": "Run Terminal Script",
+  "claude-proxy.proxyPort.description": "Port of the local claude-llm-proxy server",
+  "claude-proxy.proxyHost.description": "Host of the local claude-llm-proxy server",
+  "claude-proxy.channelId.description": "Proxy channel ID to use for LLM requests",
+  "claude-proxy.commitMessage.language.description": "Language for generated commit messages",
+  "claude-proxy.commitMessage.conventionalCommits.description": "Use Conventional Commits format (feat/fix/refactor/...)",
+  "claude-proxy.commitMessage.maxDiffLines.description": "Maximum number of diff lines to send (truncated if exceeded)",
+  "claude-proxy.commitMessage.customPrompt.description": "Custom system prompt. Leave empty to use built-in template.",
+  "claude-proxy.terminalScript.description": "Shell command to run when clicking the editor title bar button"
+}
