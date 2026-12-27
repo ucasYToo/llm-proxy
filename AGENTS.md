@@ -13,7 +13,7 @@ This file applies to the whole repository.
 ## Messaging channels and localization
 
 - Only local dashboard requests may manage or test messaging channels. Redact credentials on nonlocal configuration reads. Preserve native confirmation dialogs in the macOS panel.
-- Keep the platform selector, bot list and account actions in Messaging Channels. The browser preference is `claude-proxy.locale`. Use `ui/src/i18n` for interface text, format arguments for user data and `src/lib/locale.ts` for service messages. Keep README.md and README.en.md aligned.
+- Keep the platform selector, bot list and account actions in Messaging Channels. The browser preference is `claude-proxy.locale`. Use `ui/src/i18n` for interface text, format arguments for user data and `src/lib/locale.ts` for service messages. Keep the English `README.md` and Simplified Chinese `docs/README.zh-CN.md` aligned. Only the English README belongs at the package root.
 - Feishu and Lark share `remoteBridge.feishu.bots[]`. Missing platform means Feishu. Use the platform’s SDK domain and a private token cache per bot. Preserve legacy Feishu source IDs. Use `sourceBotId` for Lark runtime delivery, the config ID for dashboard operations and platform-specific pairing and webhook switches for each scope.
 - WeChat is a private iLink adapter for the QR owner only. Require local dashboard authorization for account changes. Keep credentials, context and cursor out of logs, the generic configuration API and exports. Check the original binding, account, session, permitted cwd and single-use quote on each turn. Remote chat and resume use CLI delivery. Keep Codex separate.
 - Test with isolated HOME, CLAUDE_CONFIG_DIR and CODEX_HOME. Use fixtures for iLink and SDK transports. Never start a live login or send real messages in automated tests.
@@ -110,7 +110,7 @@ Runtime state:
 
 When changing user-visible behavior, update the relevant docs:
 
-- `README.md` for usage and setup
+- `README.md` and `docs/README.zh-CN.md` for usage and setup
 - `CHANGELOG.md` for release notes
 - `CLAUDE.md` for Claude Code working guidance
 - `AGENTS.md` for agent working guidance
@@ -118,6 +118,6 @@ When changing user-visible behavior, update the relevant docs:
 ## Release Checklist
 
 - Version is updated in `package.json` and `package-lock.json`.
-- `README.md`, `CHANGELOG.md`, `CLAUDE.md`, and `AGENTS.md` match the current behavior.
+- `README.md`, `docs/README.zh-CN.md`, `CHANGELOG.md`, `CLAUDE.md`, and `AGENTS.md` match the current behavior.
 - `npm run build` succeeds.
 - Feishu Remote Bridge smoke path is understood: inbound text -> compact progress card -> final normal text, with optional skill-driven file upload back to Feishu.

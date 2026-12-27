@@ -1,11 +1,18 @@
 # Changelog
 
+## 3.2.1 (2026-12-27)
+
+- English is now the default [README](README.md) on GitHub and in the npm package. The [Simplified Chinese guide](docs/README.zh-CN.md) ships in the same package. Both guides link to each other.
+- 本版仅调整文档与打包。默认说明改为英文，完整[简体中文说明](docs/README.zh-CN.md)随包保留，两份文档顶部均可切换语言。
+- Lark and WeChat have only been tested with simulated transports. WeChat supports private text messages from the QR owner only. Groups, files and interactive cards are unsupported.
+- Lark 和微信尚未使用真实账号联调。微信仅支持扫码本人私聊文本，不支持群聊、文件或交互卡片。
+
 ## 3.2.0 (2026-12-27)
 
 - Claude Code、Codex 和状态栏面板新增「消息渠道」，按平台查看连接状态、通知与远程机器人设置。窄屏使用渠道选择器。
 - Lark 国际版支持独立群 Webhook、应用私聊续接、Remote Bridge、进度卡片、原应用文件回传与 SuperAgent。保留旧飞书配置和历史会话，Codex Webhook 独立。
 - 个人微信 iLink 支持本机扫码绑定、本人私聊、完成通知引用续接和可选的 CLI 远程对话。增加账号隔离、断线重连、消息去重和单次引用校验。
-- 控制台可在简体中文和英文间切换。CLI、服务通知、macOS 菜单和 VS Code 扩展补充本地化，增加 [English setup guide](README.en.md)。
+- 控制台可在简体中文和英文间切换。CLI、服务通知、macOS 菜单和 VS Code 扩展补充本地化，增加 [English setup guide](https://github.com/ucasYToo/llm-proxy/blob/v3.2.0/README.en.md)。
 - 非本机配置查询隐藏凭据。请通过本机控制台配置和测试渠道。macOS 状态栏面板支持确认删除机器人、断开微信和放弃未保存的修改。
 - **联调范围**　Lark 和微信均使用模拟传输验证，尚未用真实账号联调。微信仅支持扫码本人私聊文本，不支持群聊、文件和交互卡片。
 

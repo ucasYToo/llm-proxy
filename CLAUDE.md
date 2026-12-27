@@ -5,7 +5,7 @@ Guidance for Claude Code when working in this repository.
 ## Messaging channels and localization
 
 - Only local dashboard requests may manage or test messaging channels. Redact credentials on nonlocal configuration reads. Preserve native confirmation dialogs in the macOS panel.
-- Keep the platform selector, bot list and account actions in Messaging Channels. The browser preference is `claude-proxy.locale`. Use `ui/src/i18n` for interface text, format arguments for user data and `src/lib/locale.ts` for service messages. Keep README.md and README.en.md aligned.
+- Keep the platform selector, bot list and account actions in Messaging Channels. The browser preference is `claude-proxy.locale`. Use `ui/src/i18n` for interface text, format arguments for user data and `src/lib/locale.ts` for service messages. Keep the English `README.md` and Simplified Chinese `docs/README.zh-CN.md` aligned. Only the English README belongs at the package root.
 - Feishu and Lark share `remoteBridge.feishu.bots[]`. Missing platform means Feishu. Use the platform’s SDK domain and a private token cache per bot. Preserve legacy Feishu source IDs. Use `sourceBotId` for Lark runtime delivery, the config ID for dashboard operations and platform-specific pairing and webhook switches for each scope.
 - WeChat is a private iLink adapter for the QR owner only. Require local dashboard authorization for account changes. Keep credentials, context and cursor out of logs, the generic configuration API and exports. Check the original binding, account, session, permitted cwd and single-use quote on each turn. Remote chat and resume use CLI delivery. Keep Codex separate.
 - Test with isolated HOME, CLAUDE_CONFIG_DIR and CODEX_HOME. Use fixtures for iLink and SDK transports. Never start a live login or send real messages in automated tests.
@@ -213,6 +213,6 @@ npm run build
 Also check:
 
 - `package.json` and `package-lock.json` version match the release.
-- `README.md`, `CHANGELOG.md`, `CLAUDE.md`, and `AGENTS.md` describe current behavior.
+- `README.md`, `docs/README.zh-CN.md`, `CHANGELOG.md`, `CLAUDE.md`, and `AGENTS.md` describe current behavior.
 - `bin/cli.js` and `bin/channel.js` are executable and included in `package.json.files`.
 - Remote Bridge Feishu behavior is card progress plus normal final text, not Feishu topics.

@@ -1,6 +1,6 @@
 {
   "name": "llm-proxy-view",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "Local Claude Code proxy and bilingual dashboard with Codex traces, cost tracking and remote chat via Feishu, Lark and WeChat",
   "bin": {
     "claude-proxy": "bin/cli.js",
@@ -21,7 +21,7 @@
     "dist",
     "bin",
     "ui-dist",
-    "README.en.md",
+    "docs/README.zh-CN.md",
     "app/macos-status-bar/bin/StatusBarApp"
   ],
   "scripts": {
