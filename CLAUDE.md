@@ -201,7 +201,7 @@ Remote UI expectations:
 
 ## Release Checklist
 
-Publish only with explicit release authorization. Push a new stable `vX.Y.Z` tag matching the version on a commit in `main`. The [release workflow](.github/workflows/release.yml) tests and packages on macOS, publishes `llm-proxy-view` through npm Trusted Publishing and verifies the npm download before creating the GitHub release. Use **Re-run failed jobs** to keep the original archive on retry.
+Publish only with explicit release authorization. Push a new stable `vX.Y.Z` tag matching the version on a commit in `main`. The [release workflow](.github/workflows/release.yml) tests the installed archive, publishes `llm-proxy-view` through npm Trusted Publishing and verifies the npm download before creating the GitHub release. The verified v3.2.1 status bar tree can ship from Linux. Any change under `app/macos-status-bar` selects macOS and requires a fresh Swift build. Use **Re-run failed jobs** to keep the original archive on retry.
 
 Before release:
 

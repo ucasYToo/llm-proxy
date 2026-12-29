@@ -13,24 +13,20 @@ concurrency:
   cancel-in-progress: ${{ github.ref == 'refs/heads/main' }}
 
 jobs:
-  build:
+  prepare:
     if: github.repository == 'ucasYToo/llm-proxy' && !github.event.deleted && (github.ref == 'refs/heads/main' || github.event.created)
-    runs-on: macos-26
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
     outputs:
       version: ${{ steps.tag.outputs.version }}
-      sha256: ${{ steps.pack.outputs.sha256 }}
+      runner: ${{ steps.tag.outputs.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          package-manager-cache: false
       - name: Verify stable tag, main history and package identity
         id: tag
         shell: bash
@@ -48,11 +44,36 @@ jobs:
           assert.equal(lock.packages[''].version, pkg.version);
           require('node:fs').appendFileSync(process.env.GITHUB_OUTPUT, 'version=' + pkg.version + '\n');
           NODE
+
+          # The v3.2.1 Swift tree includes the executable verified against a clean
+          # macOS rebuild. Any change to its sources, manifest or binary needs Swift.
+          if [[ "$(git rev-parse HEAD:app/macos-status-bar)" == cfcbf8c2ea2bc192c29237b80e993ea61be604b8 ]]; then
+            echo 'runner=ubuntu-latest' >> "$GITHUB_OUTPUT"
+          else
+            echo 'runner=macos-26' >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: prepare
+    runs-on: ${{ needs.prepare.outputs.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
       - name: Test, build and verify installed package
         id: pack
         shell: bash
         env:
-          VERSION: ${{ steps.tag.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           export HOME="$RUNNER_TEMP/home"
           export CLAUDE_CONFIG_DIR="$HOME/.claude" CODEX_HOME="$HOME/.codex"
@@ -61,11 +82,16 @@ jobs:
           npx tsc --noEmit
           npm test -- --runInBand
 
-          # A skipped Swift build must never reuse the checked-in binary.
+          # Never fall back to the previous binary if a required Swift build fails.
           helper=app/macos-status-bar/bin/StatusBarApp
-          if [[ -e "$helper" ]]; then mv "$helper" "$RUNNER_TEMP/previous-StatusBarApp"; fi
+          if [[ "$RUNNER_OS" == macOS && -e "$helper" ]]; then
+            mv "$helper" "$RUNNER_TEMP/previous-StatusBarApp"
+          fi
           npm run build
           test -x "$helper"
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            echo "db9539bef8f05c8cb313e5ec3545729dfd2db8d152d4f459a710a4b5deeade69  $helper" | sha256sum -c -
+          fi
           node bin/cli.js --help
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
           archive="$RUNNER_TEMP/llm-proxy-view-$VERSION.tgz"
@@ -77,13 +103,14 @@ jobs:
           test "$(node_modules/.bin/claude-proxy --version)" = "$VERSION"
           test -x node_modules/.bin/claude-proxy-channel
           test -x "node_modules/llm-proxy-view/$helper"
+          cmp "$GITHUB_WORKSPACE/$helper" "node_modules/llm-proxy-view/$helper"
           test -s node_modules/llm-proxy-view/ui-dist/index.html
           node -e "require('./node_modules/llm-proxy-view/dist/vendor/claude-super-agent')"
           echo "sha256=$(shasum -a 256 "$archive" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: npm-package
-          path: ${{ runner.temp }}/llm-proxy-view-${{ steps.tag.outputs.version }}.tgz
+          path: ${{ runner.temp }}/llm-proxy-view-${{ needs.prepare.outputs.version }}.tgz
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
@@ -106,7 +133,7 @@ jobs:
             | jq -e '.token_type == "oidc" and (.token | length > 0)' >/dev/null
 
   publish:
-    needs: build
+    needs: [prepare, build]
     if: github.ref_type == 'tag' && github.event.created
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -123,7 +150,7 @@ jobs:
       - name: Publish the verified archive via npm trusted publishing
         shell: bash
         env:
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
           SHA256: ${{ needs.build.outputs.sha256 }}
         run: |
           file="llm-proxy-view-$VERSION.tgz"
