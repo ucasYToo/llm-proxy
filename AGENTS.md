@@ -117,6 +117,8 @@ When changing user-visible behavior, update the relevant docs:
 
 ## Release Checklist
 
+Publish only with explicit release authorization. Push a new stable `vX.Y.Z` tag matching the version on a commit in `main`. The [release workflow](.github/workflows/release.yml) tests and packages on macOS, publishes `llm-proxy-view` through npm Trusted Publishing and verifies the npm download before creating the GitHub release. Use **Re-run failed jobs** to keep the original archive on retry.
+
 - Version is updated in `package.json` and `package-lock.json`.
 - `README.md`, `docs/README.zh-CN.md`, `CHANGELOG.md`, `CLAUDE.md`, and `AGENTS.md` match the current behavior.
 - `npm run build` succeeds.

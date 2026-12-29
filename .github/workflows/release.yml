@@ -1,0 +1,167 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
+    tags: ['v*.*.*']
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'ucasYToo/llm-proxy' && !github.event.deleted && (github.ref == 'refs/heads/main' || github.event.created)
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Verify stable tag, main history and package identity
+        id: tag
+        shell: bash
+        run: |
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const pkg = require('./package.json');
+          const lock = require('./package-lock.json');
+          assert.equal(pkg.name, 'llm-proxy-view');
+          assert.equal(pkg.repository.url, 'git+https://github.com/ucasYToo/llm-proxy.git');
+          assert.match(pkg.version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
+          if (process.env.GITHUB_REF_TYPE === 'tag') assert.equal(process.env.GITHUB_REF_NAME, 'v' + pkg.version);
+          assert.equal(lock.version, pkg.version);
+          assert.equal(lock.packages[''].version, pkg.version);
+          require('node:fs').appendFileSync(process.env.GITHUB_OUTPUT, 'version=' + pkg.version + '\n');
+          NODE
+      - name: Test, build and verify installed package
+        id: pack
+        shell: bash
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          export CLAUDE_CONFIG_DIR="$HOME/.claude" CODEX_HOME="$HOME/.codex"
+          mkdir -p "$HOME"
+          npm ci --no-audit --no-fund
+          npx tsc --noEmit
+          npm test -- --runInBand
+
+          # A skipped Swift build must never reuse the checked-in binary.
+          helper=app/macos-status-bar/bin/StatusBarApp
+          if [[ -e "$helper" ]]; then mv "$helper" "$RUNNER_TEMP/previous-StatusBarApp"; fi
+          npm run build
+          test -x "$helper"
+          node bin/cli.js --help
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+          archive="$RUNNER_TEMP/llm-proxy-view-$VERSION.tgz"
+
+          npm publish "$archive" --dry-run --offline --ignore-scripts
+          mkdir "$RUNNER_TEMP/smoke"
+          cd "$RUNNER_TEMP/smoke"
+          npm install --omit=dev --no-fund --no-audit "$archive"
+          test "$(node_modules/.bin/claude-proxy --version)" = "$VERSION"
+          test -x node_modules/.bin/claude-proxy-channel
+          test -x "node_modules/llm-proxy-view/$helper"
+          test -s node_modules/llm-proxy-view/ui-dist/index.html
+          node -e "require('./node_modules/llm-proxy-view/dist/vendor/claude-super-agent')"
+          echo "sha256=$(shasum -a 256 "$archive" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/llm-proxy-view-${{ steps.tag.outputs.version }}.tgz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  # Check the npm binding when this file changes, without publishing anything.
+  check-trust:
+    if: github.repository == 'ucasYToo/llm-proxy' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - name: Verify OIDC exchange and discard the short-lived token
+        shell: bash
+        run: |
+          jwt=$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=npm%3Aregistry.npmjs.org" | jq -er .value)
+          curl -fsS --data '' -H "Authorization: Bearer $jwt" \
+            https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/llm-proxy-view \
+            | jq -e '.token_type == "oidc" and (.token | length > 0)' >/dev/null
+
+  publish:
+    needs: build
+    if: github.ref_type == 'tag' && github.event.created
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-package
+      - name: Publish the verified archive via npm trusted publishing
+        shell: bash
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          file="llm-proxy-view-$VERSION.tgz"
+          [[ "$GITHUB_REF_NAME" == "v$VERSION" && "$SHA256" =~ ^[a-f0-9]{64}$ ]] || exit 1
+          git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_REF" "$GITHUB_REF^{}" | cut -f1 | grep -Fx "$GITHUB_SHA"
+          printf '%s  %s\n' "$SHA256" "$file" | sha256sum -c -
+          tar -xOzf "$file" package/package.json | jq -e --arg v "$VERSION" '
+            .name == "llm-proxy-view" and .version == $v and
+            .repository.url == "git+https://github.com/ucasYToo/llm-proxy.git" and
+            (.publishConfig == {registry: "https://registry.npmjs.org"})'
+          # A retry may find the version already published. Only accept identical bytes.
+          url="https://registry.npmjs.org/llm-proxy-view"
+          status=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' "$url/$VERSION")
+          case "$status" in
+            200) curl -fsS --retry 3 "$url/-/$file" | cmp "$file" - ;;
+            404) npm publish "./$file" --access public --provenance --ignore-scripts ;;
+            *) echo "Unexpected npm registry response: $status" >&2; exit 1 ;;
+          esac
+
+  release:
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Verify and attach the exact npm archive
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          version="${TAG#v}"
+          file="llm-proxy-view-$version.tgz"
+          printf '%s  %s\n' "$SHA256" "$file" > SHA256SUMS
+          curl --fail --retry 6 --retry-all-errors --output "$file" "https://registry.npmjs.org/llm-proxy-view/-/$file"
+          sha256sum -c SHA256SUMS
+          gh release create "$TAG" "$file" SHA256SUMS --verify-tag --title "llm-proxy-view $TAG" \
+            --notes "[Changelog](https://github.com/$GH_REPO/blob/$TAG/CHANGELOG.md) · [npm](https://www.npmjs.com/package/llm-proxy-view/v/$version)"
